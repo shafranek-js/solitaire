@@ -11,7 +11,7 @@ A lightweight Klondike Solitaire game for desktop and mobile, built with vanilla
 
 - Draw 1 and Draw 3 Klondike; Standard and simplified Vegas scoring.
 - Verified solvable New Game deals, with a background solver replenishing a local queue. Random Deal is optional and may be unsolvable.
-- Daily Challenge based on a deterministic selection of verified deals; the initial library is small and dates can repeat deals.
+- Daily Challenge based on a deterministic selection of verified deals; 10,000 verified seeds per draw mode, with a 10,000-day rotation.
 - Drag and drop, tap to move, Undo, Redo, Replay, move counter and automatic game saving.
 - Ranked hints, Solver Hint and sequential Auto Finish when a direct completion is available.
 - Poker and Bridge SVG decks, Classic and Minimal vector faces, customizable backs and table colors.
@@ -46,7 +46,7 @@ Open http://localhost:8765/. Service workers require HTTPS or localhost. The hos
 - `solver.js`, `solver-worker.js`: search from arbitrary game positions.
 - `deal-solver-worker.js`: optimized seeded deal search.
 - `deal-provider.js`: verified deal queue and independent solution replay.
-- `verified-deals.js`: bundled verified seeds and solutions.
+- `verified-deals.js`: 20,000 independently replay-verified seeds stored as compact bitsets.
 - `sw.js`, `manifest.webmanifest`: offline application and PWA metadata.
 - `assets/cards/`: card artwork.
 
