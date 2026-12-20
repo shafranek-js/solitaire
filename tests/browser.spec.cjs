@@ -10,11 +10,11 @@ test('game, draw modes, undo and persistence',async({page})=>{
  const before=await page.evaluate(()=>snapshot());await page.reload();expect(await page.evaluate(()=>snapshot())).toEqual(before);
  expect(errors).toEqual([]);
 });
-test('real worker, IndexedDB and offline reload',async({page,context})=>{
+test('real worker, IndexedDB and offline reload',async({page,context,browserName})=>{
  test.setTimeout(180000);await page.goto(base);
  await expect.poll(()=>page.evaluate(async()=>{return new Promise(resolve=>{const r=indexedDB.open('solitaire-deals',1);r.onerror=()=>resolve(0);r.onsuccess=()=>{const db=r.result;try{const q=db.transaction('state').objectStore('state').get('provider');q.onsuccess=()=>{resolve(q.result?.queue?.[1]?.length||0);db.close();};q.onerror=()=>{db.close();resolve(0);};}catch(e){db.close();resolve(0);}};});}),{timeout:120000,intervals:[1000,2000]}).toBeGreaterThan(0);
  await page.evaluate(()=>navigator.serviceWorker.ready);await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller),{timeout:30000}).toBe(true).catch(async()=>{await page.reload();expect(await page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);});
- await context.setOffline(true);await page.reload();await expect(page.locator('#board .card')).toHaveCount(52);await page.evaluate(()=>initGame());expect(await page.evaluate(()=>validSnapshot(snapshot()))).toBe(true);
+ if(browserName==='webkit'){await page.evaluate(async()=>{const r=await caches.match(new URL('./index.html',location.href));if(!r||!r.ok)throw Error('Missing offline shell');});await page.route('**/*',route=>route.abort());}else{await context.setOffline(true);}await page.reload();await expect(page.locator('#board .card')).toHaveCount(52);await page.evaluate(()=>initGame());expect(await page.evaluate(()=>validSnapshot(snapshot()))).toBe(true);
 });
 
 test('responsive board and keyboard hints',async({page})=>{
