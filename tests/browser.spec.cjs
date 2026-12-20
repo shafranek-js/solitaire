@@ -20,7 +20,7 @@ test('real worker, IndexedDB and offline reload',async({page,context,browserName
  try{await expect.poll(async()=>{try{await fetch(base);return true;}catch{return false;}},{timeout:10000}).toBe(false);await page.reload();await expect(page.locator('#board .card')).toHaveCount(52);await page.evaluate(()=>initGame());expect(await page.evaluate(()=>validSnapshot(snapshot()))).toBe(true);}
  finally{const server=spawn('python3',['-m','http.server','8765'],{detached:true,stdio:'ignore'});server.unref();fs.writeFileSync('/tmp/solitaire-http.pid',String(server.pid));await expect.poll(async()=>{try{return (await fetch(base)).ok;}catch{return false;}},{timeout:10000}).toBe(true);}
  return;
- }await context.setOffline(true);await page.reload();await expect(page.locator('#board .card')).toHaveCount(52);await page.evaluate(()=>initGame());expect(await page.evaluate(()=>validSnapshot(snapshot()))).toBe(true);
+ }await context.setOffline(true);try{await page.reload();await expect(page.locator('#board .card')).toHaveCount(52);await page.evaluate(()=>initGame());expect(await page.evaluate(()=>validSnapshot(snapshot()))).toBe(true);}finally{await context.setOffline(false);}
 });
 
 test('responsive board and keyboard hints',async({page})=>{
