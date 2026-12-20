@@ -235,13 +235,20 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
 .stats {gap:12px;flex-wrap:wrap;}
 .settings-button {background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;padding:7px 12px;cursor:pointer;}
 @media(prefers-reduced-motion:reduce){.card,.card-inner,.drawer{transition:none!important}.card-front{animation:none!important}}
+.drawer.closed {visibility:hidden;pointer-events:none;}
+.drawer.closed .drawer-handle-area,.drawer.closed .drawer-content-bg {pointer-events:none;}
+.settings-heading {display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.settings-heading h2 {margin:0;font-size:20px;}
+.settings-close {border:1px solid #ccc;border-radius:8px;background:#fff;color:#222;width:40px;height:40px;font-size:25px;cursor:pointer;}
+#settings-backdrop {position:fixed;inset:0;background:rgba(0,0,0,.24);z-index:2999;}
+#settings-backdrop[hidden]{display:none;}
 </style>
 </head>
 <body>
 
     <div class="header">
         <h1>SOLITAIRE</h1>
-        <div class="stats"><button class="settings-button" onclick="toggleDrawer()">Settings</button>
+        <div class="stats"><button class="settings-button" aria-controls="bottom-drawer" aria-expanded="false" onclick="toggleDrawer()">Settings</button>
             <button class="refresh-btn" onclick="initGame()" title="New Game">↻</button>
             <span>TIME: <b id="timer">00:00</b></span>
             <span>BEST: <b id="best-time">--:--</b></span>
@@ -251,13 +258,13 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
     <div id="board"></div>
 
     <!-- Non-Blocking Bottom Drawer Menu -->
-    <div id="bottom-drawer" class="drawer closed">
+    <div id="settings-backdrop" hidden></div><div id="bottom-drawer" class="drawer closed" role="dialog" aria-modal="true" aria-labelledby="settings-title" inert>
         <div class="drawer-handle-area" onclick="toggleDrawer()">
             <div class="drawer-handle"></div>
         </div>
         
         <div class="drawer-content-bg">
-            <div class="drawer-content">
+            <div class="drawer-content"><div class="settings-heading"><h2 id="settings-title">Settings</h2><button class="settings-close" type="button" aria-label="Close settings" onclick="toggleDrawer(false)">×</button></div>
                 <div class="setting-group">
                     <h3>Table Colour</h3>
                     <div class="scroll-row" id="theme-table"></div>
@@ -677,14 +684,19 @@ function setupDOM() {
         }
 
         // --- Drawer Menu ---
-        function toggleDrawer() {
-            const drawer = document.getElementById('bottom-drawer');
-            if (drawer.classList.contains('closed')) {
-                drawer.classList.remove('closed');
-            } else {
-                drawer.classList.add('closed');
-            }
-        }
+        function toggleDrawer(force) {
+ const drawer=document.getElementById('bottom-drawer');
+ const open=typeof force==='boolean'?force:drawer.classList.contains('closed');
+ const trigger=document.querySelector('.settings-button');
+ drawer.classList.toggle('closed',!open);
+ drawer.inert=!open;
+ document.getElementById('settings-backdrop').hidden=!open;
+ trigger.setAttribute('aria-expanded',String(open));
+ document.getElementById('board').inert=open;
+ if(open) drawer.querySelector('.settings-close').focus(); else trigger.focus();
+}
+document.getElementById('settings-backdrop').addEventListener('click',()=>toggleDrawer(false));
+document.addEventListener('keydown',e=>{const drawer=document.getElementById('bottom-drawer');if(drawer.classList.contains('closed'))return;if(e.key==='Escape'){e.preventDefault();toggleDrawer(false);}else if(e.key==='Tab'){const controls=[...drawer.querySelectorAll('button,select')];const first=controls[0],last=controls[controls.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
 
         // --- Themes ---
         const themeData = {
