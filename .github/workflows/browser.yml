@@ -1,0 +1,16 @@
+name: Browser tests
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 > /tmp/solitaire-http.log 2>&1 &
+          npx playwright test tests/browser.spec.cjs --workers=1 --reporter=list
