@@ -18,5 +18,6 @@ jobs:
       - run: |
           python3 -m http.server 8765 > /tmp/solitaire-http.log 2>&1 &
           echo $! > /tmp/solitaire-http.pid
-          npx playwright test tests/browser.spec.cjs --browser=${{ matrix.browser }} --workers=1 --reporter=list --grep-invert "offline reload"
+          npx playwright test tests/browser.spec.cjs --browser=${{ matrix.browser }} --workers=1 --reporter=list --grep-invert "offline reload|animated auto finish"
+          npx playwright test tests/browser.spec.cjs --browser=${{ matrix.browser }} --workers=1 --reporter=list --grep "animated auto finish"
           npx playwright test tests/browser.spec.cjs --browser=${{ matrix.browser }} --workers=1 --reporter=list --grep "offline reload"
