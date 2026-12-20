@@ -16,3 +16,24 @@ test('real worker, IndexedDB and offline reload',async({page,context})=>{
  await page.evaluate(()=>navigator.serviceWorker.ready);await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller),{timeout:30000}).toBe(true).catch(async()=>{await page.reload();expect(await page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);});
  await context.setOffline(true);await page.reload();await expect(page.locator('#board .card')).toHaveCount(52);await page.evaluate(()=>initGame());expect(await page.evaluate(()=>validSnapshot(snapshot()))).toBe(true);
 });
+
+test('responsive board and keyboard hints',async({page})=>{
+ await page.goto(base);
+ for(const [width,height] of [[1920,1080],[1366,768],[768,1024],[390,844],[844,390]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(()=>{calculateLayout();renderAll();});
+  const bounds=await page.locator('#board').boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(-1);
+  expect(bounds.x+bounds.width).toBeLessThanOrEqual(width+1);
+  expect(bounds.y+bounds.height).toBeLessThanOrEqual(height+1);
+ }
+ await page.locator('body').click({position:{x:1,y:1}});
+ await page.keyboard.press('Space');await expect(page.locator('#hint-message')).toContainText('Hint ');
+});
+test('repeated deals and responsiveness',async({page})=>{
+ await page.goto(base);
+ const result=await page.evaluate(()=>{const times=[],states=[];for(let i=0;i<20;i++){const t=performance.now();initGame();times.push(performance.now()-t);states.push(validSnapshot(snapshot()));}return {times,states};});
+ expect(result.states.every(Boolean)).toBe(true);
+ console.log('New Game latency ms:',JSON.stringify(result.times));
+ expect(Math.max(...result.times)).toBeLessThan(1500);
+});
