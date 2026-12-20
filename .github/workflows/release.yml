@@ -1,0 +1,19 @@
+name: Publish v1.0.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Publish tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            echo "Release already exists; leaving unchanged."
+            exit 0
+          fi
+          gh release create v1.0.0 --target a7f0f42ff95d9175b2fef1896cfa0de5fc67e2ac --title "Solitaire v1.0.0" --notes "First stable release of this fork. Includes 20,000 verified solvable deals, Draw 1 and Draw 3, Standard and simplified Vegas scoring, undo/redo, saved games, smart hints, solver hints, animated Auto Finish, daily challenges, customizable decks, local statistics and offline PWA support. Regression tests #61 and browser tests #22 passed on Chromium, Firefox and WebKit. Physical iOS devices have not been tested."
