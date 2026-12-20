@@ -242,7 +242,8 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
 .settings-close {border:1px solid #ccc;border-radius:8px;background:#fff;color:#222;width:40px;height:40px;font-size:25px;cursor:pointer;}
 #settings-backdrop {position:fixed;inset:0;background:rgba(0,0,0,.24);z-index:2999;}
 #settings-backdrop[hidden]{display:none;}
-#game-actions button{font:inherit;padding:6px 12px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer}#game-actions button:disabled{opacity:.35;cursor:default}.card.hint-source,.card.hint-target,.pile-placeholder.hint-target{outline:3px solid #ffd45a;outline-offset:2px}.card.legal-target,.pile-placeholder.legal-target{outline:2px solid #70e7ae;outline-offset:2px}</style>
+#game-actions button{font:inherit;padding:6px 12px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer}#game-actions button:disabled{opacity:.35;cursor:default}.card.hint-source,.card.hint-target,.pile-placeholder.hint-target{outline:3px solid #ffd45a;outline-offset:2px}.card.legal-target,.pile-placeholder.legal-target{outline:2px solid #70e7ae;outline-offset:2px} .deck-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.deck-choice{border:2px solid #9995;border-radius:8px;padding:8px;background:#fff;color:#222;cursor:pointer}.deck-choice[aria-pressed=true]{border-color:#16845c;box-shadow:0 0 0 1px #16845c}.deck-preview{display:flex;justify-content:center;gap:4px;margin-bottom:5px}.deck-preview>*{width:42px;height:61px;object-fit:contain}.card-back.original-back{background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important}.no-motion .card{transition:none!important}
+</style>
 </head>
 <body>
 
@@ -280,7 +281,7 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
                     <div class="scroll-row" id="theme-card-pattern"></div>
                 </div>
 
-                <div class="setting-group"><h3>Card faces</h3><select id="face-style"><option value="poker">Classic Poker</option><option value="bridge">Bridge</option><option value="classic">Classic</option><option value="minimal">Minimal</option></select></div><div class="drawer-footer">
+                <div class="setting-group"><h3>Card faces</h3><select id="face-style"><option value="poker">Classic Poker</option><option value="bridge">Bridge</option><option value="classic">Classic</option><option value="minimal">Minimal</option></select><div id="deck-gallery" class="deck-gallery"></div></div><div class="setting-group"><h3>Original card backs</h3><select id="original-back"><option value="">Custom color and pattern</option><option value="bridge/1B">Bridge 1</option><option value="bridge/2B">Bridge 2</option></select></div><div class="setting-group"><h3>Gameplay preferences</h3><label><input id="left-handed" type="checkbox"> Left-handed layout</label><p><label><input id="sound-enabled" type="checkbox"> Move sounds</label></p><label>Volume <input id="sound-volume" type="range" min="0" max="100" value="35"></label><p><label><input id="reduce-motion" type="checkbox"> Reduce animation</label></p></div><div class="drawer-footer">
                     <p><b>Solitaire</b> • 100% Client-Side • No Ads • Works Offline</p>
                     <p>Designed for pure gameplay. Settings and high score are saved securely to your browser.</p>
                 </div>
@@ -317,7 +318,7 @@ function restore(s){cancelSolver();clearHint();const map=new Map(deck.map(c=>[c.
 function updateHistoryUI(){updateScore();document.getElementById("complete-btn").disabled=!completionPlan();document.getElementById('undo-btn').disabled=!undoStack.length;document.getElementById('redo-btn').disabled=!redoStack.length;document.getElementById('move-count').textContent=moveCount;}
 function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({state:snapshot(),initialDeal,undoStack,redoStack,elapsedSeconds,drawMode,gameId,gameDrawMode,started:isGameStarted}));}catch(e){console.warn('Game save unavailable',e);}}
 function recordMove(){cancelSolver();clearHint();undoStack.push(snapshot());redoStack=[];moveCount++;}
-function finishMove(){updateHistoryUI();saveGame();}
+function finishMove(){updateHistoryUI();saveGame();playMoveSound();}
 function undoMove(){if(!undoStack.length||draggedCards.length)return;redoStack.push(snapshot());restore(undoStack.pop());if(!won)startTimer();saveGame();}
 function redoMove(){if(!redoStack.length||draggedCards.length)return;undoStack.push(snapshot());restore(redoStack.pop());if(!won)startTimer();saveGame();}
 function replayGame(){if(!initialDeal||draggedCards.length)return;if(!won)logResult("abandoned");gameId=newGameId();gameDrawMode=drawMode;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];restore(initialDeal);updateTimerUI();saveGame();}
@@ -362,6 +363,7 @@ function loadGame(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(!d
             POS.waste = { x: CARD_W + GAP, y: 0 };
             POS.founds = Array.from({length: 4}, (_, i) => ({ x: (i+3)*(CARD_W+GAP), y: 0 }));
             POS.tabs = Array.from({length: 7}, (_, i) => ({ x: i*(CARD_W+GAP), y: CARD_H + GAP + 10 }));
+            if(localStorage.getItem('ss_left')==='true'){for(const p of [POS.stock,POS.waste,...POS.founds,...POS.tabs])p.x=boardWidth-CARD_W-p.x;}
 
             // Live Update Placeholder Positions on Screen Resize
             const updatePh = (id, x, y) => {
@@ -477,7 +479,7 @@ function setupDOM() {
         function renderAll() {
             let zBase = 10;
             piles.stock.forEach((card, idx) => updateCard(card, POS.stock.x, POS.stock.y, zBase + idx, false));
-            piles.waste.forEach((card, idx) => {const fan=drawMode===3?Math.max(0,idx-Math.max(0,piles.waste.length-3))*CARD_W*.22:0;updateCard(card, POS.waste.x+fan, POS.waste.y, zBase + idx, true);});
+            piles.waste.forEach((card, idx) => {const fan=drawMode===3?Math.max(0,idx-Math.max(0,piles.waste.length-3))*CARD_W*.22:0;updateCard(card, POS.waste.x+(localStorage.getItem("ss_left")==="true"?-fan:fan), POS.waste.y, zBase + idx, true);});
             piles.foundations.forEach((pile, fIdx) => {
                 pile.forEach((card, idx) => updateCard(card, POS.founds[fIdx].x, POS.founds[fIdx].y, zBase + idx, true));
             });
@@ -842,6 +844,11 @@ document.addEventListener('keydown',e=>{const drawer=document.getElementById('bo
             r.style.setProperty('--card-back-pattern', pStyle);
         }
 
+        let audioContext=null;
+        function playMoveSound(){if(localStorage.getItem('ss_sound')!=='true')return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;audioContext ||= new Audio();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});const t=audioContext.currentTime,o=audioContext.createOscillator(),g=audioContext.createGain();o.type='sine';o.frequency.setValueAtTime(460,t);o.frequency.exponentialRampToValueAtTime(220,t+.065);g.gain.setValueAtTime(Math.max(.0001,Number(localStorage.getItem('ss_volume')??35)/100*.07),t);g.gain.exponentialRampToValueAtTime(.0001,t+.08);o.connect(g);g.connect(audioContext.destination);o.start(t);o.stop(t+.09);}catch(e){}}
+        function initPersonalization(){const gallery=document.getElementById('deck-gallery');for(const [id,name] of [['poker','Classic Poker'],['bridge','Bridge'],['classic','Classic'],['minimal','Minimal']]){const b=document.createElement('button');b.type='button';b.className='deck-choice';b.dataset.deck=id;const preview=document.createElement('div');preview.className='deck-preview';for(const [rank,suit,file] of [['K','♥','KH'],['A','♠','AS']]){if(id==='poker'||id==='bridge'){const img=new Image();img.src='assets/cards/'+id+'/'+file+'.svg';img.alt=rank+suit;preview.append(img);}else{const p=document.createElement('div');p.innerHTML=cardArtwork(rank,suit,id);preview.append(p);}}b.append(preview,document.createTextNode(name));b.onclick=()=>{faceSelect.value=id;faceSelect.dispatchEvent(new Event('change'));};gallery.append(b);}function sync(){gallery.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.deck===faceSelect.value)));}faceSelect.addEventListener('change',sync);sync();faceSelect.hidden=true;
+        const back=document.getElementById('original-back');back.value=localStorage.getItem('ss_original_back')||'';function applyBack(){const v=back.value;deck.forEach(c=>{const el=c.el.querySelector('.card-back');el.classList.toggle('original-back',!!v);el.style.backgroundImage=v?'url("assets/cards/'+v+'.svg")':'';});}back.onchange=()=>{localStorage.setItem('ss_original_back',back.value);applyBack();};applyBack();
+        for(const [id,key] of [['left-handed','ss_left'],['sound-enabled','ss_sound'],['reduce-motion','ss_reduce_motion']]){const el=document.getElementById(id);el.checked=localStorage.getItem(key)==='true';el.onchange=()=>{localStorage.setItem(key,String(el.checked));document.body.classList.toggle('no-motion',document.getElementById('reduce-motion').checked);if(id==='left-handed'){calculateLayout();renderAll();}if(id==='sound-enabled')playMoveSound();};}document.body.classList.toggle('no-motion',document.getElementById('reduce-motion').checked);const volume=document.getElementById('sound-volume');volume.value=localStorage.getItem('ss_volume')??35;volume.oninput=()=>localStorage.setItem('ss_volume',volume.value);}
         // Boot
         setupDOM();
         initSettings();
@@ -850,6 +857,7 @@ document.addEventListener('keydown',e=>{const drawer=document.getElementById('bo
         function applyFaces(){deck.forEach(c=>{const front=c.el.querySelector('.card-front');front.innerHTML=cardArtwork(c.rank,c.suit,faceSelect.value);if(['poker','bridge'].includes(faceSelect.value)){const selectedDeck=faceSelect.value;const img=new Image();img.alt=c.rank+' '+c.suit;img.style.cssText='width:100%;height:100%;display:block;position:absolute;inset:0;pointer-events:none;object-fit:contain';img.onload=()=>{if(faceSelect.value===selectedDeck)front.replaceChildren(img);};img.src='assets/cards/'+selectedDeck+'/'+(c.rank==='10'?'T':c.rank)+({'♥':'H','♦':'D','♣':'C','♠':'S'}[c.suit])+'.svg';}});}
         faceSelect.addEventListener('change',()=>{localStorage.setItem('ss_face',faceSelect.value);applyFaces();});
         applyFaces();
+        initPersonalization();
         setRelaxed(localStorage.getItem("ss_relaxed")==="true");
         if(!loadGame())initGame();
         setScoreMode(localStorage.getItem("ss_score_mode"));
