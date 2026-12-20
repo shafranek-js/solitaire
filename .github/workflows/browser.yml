@@ -17,4 +17,5 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: |
           python3 -m http.server 8765 > /tmp/solitaire-http.log 2>&1 &
+          echo $! > /tmp/solitaire-http.pid
           npx playwright test tests/browser.spec.cjs --browser=${{ matrix.browser }} --workers=1 --reporter=list
