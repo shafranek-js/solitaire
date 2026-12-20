@@ -14,7 +14,13 @@ test('real worker, IndexedDB and offline reload',async({page,context,browserName
  test.setTimeout(180000);await page.goto(base);
  await expect.poll(()=>page.evaluate(async()=>{return new Promise(resolve=>{const r=indexedDB.open('solitaire-deals',1);r.onerror=()=>resolve(0);r.onsuccess=()=>{const db=r.result;try{const q=db.transaction('state').objectStore('state').get('provider');q.onsuccess=()=>{resolve(q.result?.queue?.[1]?.length||0);db.close();};q.onerror=()=>{db.close();resolve(0);};}catch(e){db.close();resolve(0);}};});}),{timeout:120000,intervals:[1000,2000]}).toBeGreaterThan(0);
  await page.evaluate(()=>navigator.serviceWorker.ready);await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller),{timeout:30000}).toBe(true).catch(async()=>{await page.reload();expect(await page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);});
- if(browserName==='webkit'){await page.evaluate(async()=>{const r=await caches.match(new URL('./index.html',location.href));if(!r||!r.ok)throw Error('Missing offline shell');});await page.route('**/*',route=>route.abort());}else{await context.setOffline(true);}await page.reload();await expect(page.locator('#board .card')).toHaveCount(52);await page.evaluate(()=>initGame());expect(await page.evaluate(()=>validSnapshot(snapshot()))).toBe(true);
+ if(browserName==='webkit'){
+ const {spawn}=require('node:child_process');const fs=require('node:fs');const pid=Number(fs.readFileSync('/tmp/solitaire-http.pid','utf8'));
+ process.kill(pid,'SIGTERM');
+ try{await expect.poll(async()=>{try{await fetch(base);return true;}catch{return false;}},{timeout:10000}).toBe(false);await page.reload();await expect(page.locator('#board .card')).toHaveCount(52);await page.evaluate(()=>initGame());expect(await page.evaluate(()=>validSnapshot(snapshot()))).toBe(true);}
+ finally{const server=spawn('python3',['-m','http.server','8765'],{detached:true,stdio:'ignore'});server.unref();fs.writeFileSync('/tmp/solitaire-http.pid',String(server.pid));await expect.poll(async()=>{try{return (await fetch(base)).ok;}catch{return false;}},{timeout:10000}).toBe(true);}
+ return;
+ }await context.setOffline(true);await page.reload();await expect(page.locator('#board .card')).toHaveCount(52);await page.evaluate(()=>initGame());expect(await page.evaluate(()=>validSnapshot(snapshot()))).toBe(true);
 });
 
 test('responsive board and keyboard hints',async({page})=>{
