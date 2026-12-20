@@ -256,7 +256,7 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
         </div>
     </div>
 
-    <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;color:var(--table-text)"><label>Draw <select id="draw-mode" onchange="changeDrawMode(this.value)"><option value="1">1</option><option value="3">3</option></select></label><label><input type="checkbox" id="relaxed-mode" onchange="setRelaxed(this.checked)"> Relaxed</label></div><div id="game-actions" style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px auto;color:var(--table-text)"><button id="undo-btn" onclick="undoMove()" disabled>↶ Undo</button><button id="redo-btn" onclick="redoMove()" disabled>↷ Redo</button><button onclick="replayGame()">Replay</button><button onclick="showStats()">Stats</button><button onclick="dailyChallenge()">Daily</button><label>Scoring <select id="score-mode" onchange="setScoreMode(this.value)"><option value="standard">Standard</option><option value="vegas">Vegas</option></select></label><span>Score: <b id="score-value">0</b></span><button onclick="showHint()">Hint</button><button id="winnable-btn" onclick="findWinnable()">Winnable</button><button id="solve-btn" onclick="solveHint()">Solver Hint</button><button id="complete-btn" onclick="autoComplete()" disabled>Auto Finish</button><span>Moves: <b id="move-count">0</b></span></div><div id="hint-message" role="status" style="text-align:center;min-height:1.2em;color:var(--table-text);font-size:.85rem"></div><div id="board"></div><dialog id="stats-dialog" style="max-width:90vw;border:0;border-radius:12px;padding:20px"><h2>Player statistics</h2><div id="stats-content"></div><form method="dialog"><button>Close</button></form></dialog>
+    <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;color:var(--table-text)"><label>Draw <select id="draw-mode" onchange="changeDrawMode(this.value)"><option value="1">1</option><option value="3">3</option></select></label><label><input type="checkbox" id="relaxed-mode" onchange="setRelaxed(this.checked)"> Relaxed</label></div><div id="game-actions" style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px auto;color:var(--table-text)"><button id="undo-btn" onclick="undoMove()" disabled>↶ Undo</button><button id="redo-btn" onclick="redoMove()" disabled>↷ Redo</button><button onclick="replayGame()">Replay</button><button onclick="showStats()">Stats</button><button onclick="dailyChallenge()">Daily</button><button onclick="if(confirm('Start a random deal? Solvability is not guaranteed.'))initGame(true)">Random Deal</button><label>Scoring <select id="score-mode" onchange="setScoreMode(this.value)"><option value="standard">Standard</option><option value="vegas">Vegas</option></select></label><span>Score: <b id="score-value">0</b></span><button onclick="showHint()">Hint</button><button id="winnable-btn" onclick="findWinnable()">Winnable</button><button id="solve-btn" onclick="solveHint()">Solver Hint</button><button id="complete-btn" onclick="autoComplete()" disabled>Auto Finish</button><span>Moves: <b id="move-count">0</b></span></div><div id="hint-message" role="status" style="text-align:center;min-height:1.2em;color:var(--table-text);font-size:.85rem"></div><div id="board"></div><dialog id="stats-dialog" style="max-width:90vw;border:0;border-radius:12px;padding:20px"><h2>Player statistics</h2><div id="stats-content"></div><form method="dialog"><button>Close</button></form></dialog>
 
     <!-- Non-Blocking Bottom Drawer Menu -->
     <div id="settings-backdrop" hidden></div><div id="bottom-drawer" class="drawer closed" role="dialog" aria-modal="true" aria-labelledby="settings-title" inert>
@@ -289,7 +289,8 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
         </div>
     </div>
 
-    <script>
+    <script src="verified-deals.js"></script>
+<script>
         // --- Core Data & Rules ---
         const SUITS = ['♥', '♦', '♣', '♠'];
         const COLORS = { '♥': 'red', '♦': 'red', '♣': 'black', '♠': 'black' };
@@ -450,31 +451,8 @@ function setupDOM() {
             updateBestTimeUI();
         }
 
-        function initGame() {cancelSolver();clearHint();if(!won)logResult("abandoned");gameId=newGameId();gameDrawMode=drawMode;standardScore=0;
-            stopTimer(); elapsedSeconds = 0; isGameStarted = false; won=false; undoStack=[];redoStack=[];moveCount=0; updateTimerUI();
-            selectedCard = null; draggedCards = []; document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
-            deck.forEach(c => { c.isFaceUp = false; c.el.classList.remove('face-up'); });
-
-            let shuffled = [...deck];
-            for (let i = shuffled.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-            }
-
-            piles = { stock: [], waste: [], foundations: [[], [], [], []], tableau: [[], [], [], [], [], [], []] };
-            for (let i = 0; i < 7; i++) {
-                for (let j = 0; j <= i; j++) {
-                    const card = shuffled.pop();
-                    if (j === i) card.isFaceUp = true;
-                    piles.tableau[i].push(card);
-                }
-            }
-            piles.stock = shuffled;
-            initialDeal=snapshot();updateHistoryUI();saveGame();
-            calculateLayout(); 
-            renderAll();
-        }
-
+        function verifiedDeal(index){const rows=globalThis.VerifiedDeals?.[drawMode];if(!rows?.length)return null;let seed=rows[index%rows.length].seed;return randomDeal(()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;});}
+function initGame(random=false){const rows=globalThis.VerifiedDeals?.[drawMode];const candidate=random?randomDeal():verifiedDeal(Math.floor(Math.random()*(rows?.length||1)));if(!candidate){document.getElementById('hint-message').textContent='Verified deals unavailable.';return;}if(!won)logResult('abandoned');cancelSolver();gameId=newGameId();gameDrawMode=drawMode;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];initialDeal=candidate;restore(candidate);updateTimerUI();saveGame();document.getElementById('hint-message').textContent=random?'Random deal · solvability not guaranteed':'Verified solvable deal';}
         // --- Rendering ---
         function renderAll() {
             let zBase = 10;
@@ -596,8 +574,8 @@ function setupDOM() {
         let activeSolver=null;
 function cancelSolver(){if(activeSolver){activeSolver.terminate();activeSolver=null;document.getElementById('winnable-btn').textContent='Winnable';document.getElementById('solve-btn').disabled=false;}}
 function runSolver(state,callback){let worker;try{worker=new Worker('solver-worker.js');}catch(e){document.getElementById('winnable-btn').textContent='Winnable';document.getElementById('solve-btn').disabled=false;document.getElementById('hint-message').textContent='Solver unavailable.';return;}activeSolver=worker;worker.onmessage=e=>{if(activeSolver!==worker)return;worker.terminate();activeSolver=null;callback(e.data);};worker.onerror=()=>{if(activeSolver!==worker)return;cancelSolver();document.getElementById('hint-message').textContent='Solver unavailable.';};worker.postMessage({id:1,state,draw:drawMode,limit:30000});}
-function randomDeal(random=Math.random){const a=deck.map(c=>c.id);for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}const tableau=Array.from({length:7},(_,i)=>Array.from({length:i+1},()=>a.pop()));return {stock:a,waste:[],foundations:[[],[],[],[]],tableau,faceUp:tableau.map(t=>t.at(-1)),moves:0,score:0};}
-function dailyChallenge(){if(draggedCards.length)return;const day=new Date().toISOString().slice(0,10);if(moveCount&&!won&&!confirm('Start the daily challenge?'))return;let seed=Number(day.replaceAll('-',''))+drawMode*100000000;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};const candidate=randomDeal(random);if(!won)logResult('abandoned');cancelSolver();gameId=newGameId();gameDrawMode=drawMode;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];initialDeal=candidate;restore(candidate);updateTimerUI();saveGame();document.getElementById('hint-message').textContent='Daily challenge · '+day+' · Draw '+drawMode;}
+function randomDeal(random=Math.random){const a=["♥","♦","♣","♠"].flatMap(s=>["A","2","3","4","5","6","7","8","9","10","J","Q","K"].map(r=>"card-"+s+"-"+r));for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}const tableau=Array.from({length:7},(_,i)=>Array.from({length:i+1},()=>a.pop()));return {stock:a,waste:[],foundations:[[],[],[],[]],tableau,faceUp:tableau.map(t=>t.at(-1)),moves:0,score:0};}
+function dailyChallenge(){if(draggedCards.length)return;const day=new Date().toISOString().slice(0,10);if(moveCount&&!won&&!confirm('Start the daily challenge?'))return;let seed=Number(day.replaceAll('-',''))+drawMode*100000000;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};const candidate=verifiedDeal(Number(day.replaceAll('-','')));if(!candidate){document.getElementById('hint-message').textContent='Verified deals unavailable.';return;}if(!won)logResult('abandoned');cancelSolver();gameId=newGameId();gameDrawMode=drawMode;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];initialDeal=candidate;restore(candidate);updateTimerUI();saveGame();document.getElementById('hint-message').textContent='Daily challenge · '+day+' · Draw '+drawMode;}
 function findWinnable(){if(activeSolver){cancelSolver();clearHint();return;}if(draggedCards.length)return;clearHint();let attempts=0;const msg=document.getElementById('hint-message');document.getElementById('winnable-btn').textContent='Cancel search';document.getElementById('solve-btn').disabled=true;function attempt(){const candidate=randomDeal();msg.textContent='Searching for a solvable deal ('+(++attempts)+'/12)…';runSolver(candidate,result=>{if(result.status==='solved'){if(!won)logResult('abandoned');gameId=newGameId();gameDrawMode=drawMode;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];initialDeal=candidate;restore(candidate);updateTimerUI();saveGame();cancelSolver();document.getElementById('winnable-btn').textContent='Winnable';document.getElementById('solve-btn').disabled=false;msg.textContent='Verified solvable deal.';}else if(attempts<12&&result.status==='unknown')attempt();else{document.getElementById('winnable-btn').textContent='Winnable';document.getElementById('solve-btn').disabled=false;msg.textContent='No verified deal found within the search limit. Try again.';}});}attempt();}
 function solveHint(){if(activeSolver||won||draggedCards.length)return;clearHint();const msg=document.getElementById('hint-message');msg.textContent='Searching for a solution…';document.getElementById('solve-btn').disabled=true;runSolver(snapshot(),r=>{document.getElementById('solve-btn').disabled=false;if(r.status!=='solved'||!r.moves.length){msg.textContent='No solution confirmed within the search limit.';return;}const m=r.moves[0];if(m.from==='stock'){(piles.stock.at(-1)?.el||document.getElementById('ph-stock')).classList.add('hint-target');msg.textContent=piles.stock.length?'Draw from stock.':'Recycle stock.';return;}const id=x=>(x[0]==='t'?'tableau-':'foundation-')+x.slice(1);const c=getPileArray(m.from==='waste'?'waste':id(m.from))[m.index];c.el.classList.add('hint-source');targetElement(id(m.to))?.classList.add('hint-target');msg.textContent='Solution hint: move '+c.rank+c.suit+' to the highlighted pile.';});}
 function clearHint(){document.querySelectorAll('.hint-source,.hint-target,.legal-target').forEach(e=>e.classList.remove('hint-source','hint-target','legal-target'));document.getElementById('hint-message').textContent='';}
