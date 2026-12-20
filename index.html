@@ -2,27 +2,27 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <!-- Primary SEO Metadata -->
     <title>Play Free Klondike Solitaire Online - Clean, Mobile-Friendly & No Ads</title>
     <meta name="description" content="Play a beautiful, ad-free Klondike Solitaire game right in your browser. Features fluid drag-and-drop, tap-to-move, 100% offline play, and dark mode. No installs needed.">
     <meta name="keywords" content="solitaire, klondike, free solitaire online, mobile solitaire, ad-free solitaire, vanilla js solitaire, single file game, offline card game">
     <meta name="robots" content="index, follow">
-    <link rel="canonical" href="https://jhatzimalis.github.io/solitaire/">
+    <link rel="canonical" href="https://shafranek-js.github.io/solitaire/">
 
     <!-- Open Graph / Facebook / Discord -->
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://jhatzimalis.github.io/solitaire/">
+    <meta property="og:url" content="https://shafranek-js.github.io/solitaire/">
     <meta property="og:title" content="Play Free Klondike Solitaire Online - Ad-Free & Mobile Friendly">
     <meta property="og:description" content="A premium, ad-free Klondike Solitaire game built entirely in vanilla HTML, CSS, and JS. Beautiful animations, highly customizable, and works 100% offline.">
-    <!-- <meta property="og:image" content="https://jhatzimalis.github.io/solitaire/assets/screenshot.png"> Path to a gameplay screenshot -->
+    <!-- <meta property="og:image" content="https://shafranek-js.github.io/solitaire/assets/screenshot.png"> Path to a gameplay screenshot -->
 
     <!-- Twitter / X -->
     <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="https://jhatzimalis.github.io/solitaire/">
+    <meta property="twitter:url" content="https://shafranek-js.github.io/solitaire/">
     <meta property="twitter:title" content="Play Free Klondike Solitaire Online - Ad-Free & Mobile Friendly">
     <meta property="twitter:description" content="A premium, ad-free Klondike Solitaire game built entirely in vanilla HTML, CSS, and JS. Beautiful animations, highly customizable, and works 100% offline.">
-    <!-- <meta property="twitter:image" content="https://jhatzimalis.github.io/solitaire/assets/screenshot.png"> -->
+    <!-- <meta property="twitter:image" content="https://shafranek-js.github.io/solitaire/assets/screenshot.png"> -->
 
     <style>
         /* --- Themes & CSS Variables --- */
@@ -220,13 +220,28 @@
             text-align: center; color: #777; font-size: 12px; line-height: 1.5;
         }
         .drawer-footer p { margin: 0 0 4px 0; }
-    </style>
+    /* Explicit face visibility avoids GPU backface rendering failures. */
+.card-inner,.card.face-up .card-inner {transform:none;transform-style:flat;}
+.card-front,.card-back {transform:none;backface-visibility:visible;overflow:hidden;}
+.card-front {visibility:hidden;background:#fffdf7;display:block;}
+.card-back {visibility:visible;border:3px solid #fffdf7;}
+.card-back::after {content:"";position:absolute;inset:5%;border:1px solid currentColor;border-radius:4px;color:rgba(255,255,255,.65);}
+.card.face-up .card-front {visibility:visible;animation:reveal .18s ease-out;}
+.card.face-up .card-back {visibility:hidden;}
+.card-front svg {display:block;width:100%;height:100%;pointer-events:none;}
+@keyframes reveal {from {opacity:.55;transform:scaleX(.88)} to {opacity:1;transform:scaleX(1)}}
+body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--bg-grad));}
+.header h1 {font-family:Georgia,serif;letter-spacing:5px;font-weight:normal;}
+.stats {gap:12px;flex-wrap:wrap;}
+.settings-button {background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;padding:7px 12px;cursor:pointer;}
+@media(prefers-reduced-motion:reduce){.card,.card-inner,.drawer{transition:none!important}.card-front{animation:none!important}}
+</style>
 </head>
 <body>
 
     <div class="header">
         <h1>SOLITAIRE</h1>
-        <div class="stats">
+        <div class="stats"><button class="settings-button" onclick="toggleDrawer()">Settings</button>
             <button class="refresh-btn" onclick="initGame()" title="New Game">↻</button>
             <span>TIME: <b id="timer">00:00</b></span>
             <span>BEST: <b id="best-time">--:--</b></span>
@@ -249,16 +264,16 @@
                 </div>
 
                 <div class="setting-group">
-                    <h3>Card Colour</h3>
+                    <h3>Card back colour</h3>
                     <div class="scroll-row" id="theme-card-color"></div>
                 </div>
 
                 <div class="setting-group">
-                    <h3>Card Design</h3>
+                    <h3>Card back pattern</h3>
                     <div class="scroll-row" id="theme-card-pattern"></div>
                 </div>
 
-                <div class="drawer-footer">
+                <div class="setting-group"><h3>Card faces</h3><select id="face-style"><option value="classic">Classic</option><option value="minimal">Minimal</option></select></div><div class="drawer-footer">
                     <p><b>Solitaire</b> • 100% Client-Side • No Ads • Works Offline</p>
                     <p>Designed for pure gameplay. Settings and high score are saved securely to your browser.</p>
                 </div>
@@ -337,7 +352,27 @@
         window.addEventListener('resize', () => { calculateLayout(); renderAll(); });
 
         // --- Initialization ---
-        function setupDOM() {
+        
+// Original inline vector artwork; no external assets or fonts required for suit shapes.
+function cardArtwork(rank,suit,style='classic') {
+ const ink=COLORS[suit]==='red'?'#b71932':'#17212b';
+ const shapes={'♥':'M0 9 C-24 -6 -10 -23 0 -12 C10 -23 24 -6 0 9Z','♦':'M0 -17 L12 0 0 17 -12 0Z','♠':'M0 -17 C-8 -7 -23 3 -12 11 C-7 15 -2 10 0 6 L-5 16 H5 L0 6 C2 10 7 15 12 11 C23 3 8 -7 0 -17Z','♣':'M0 -17 A9 9 0 0 1 7 -3 A9 9 0 1 1 3 10 L7 17 H-7 L-3 10 A9 9 0 1 1 -7 -3 A9 9 0 0 1 0 -17Z'};
+ const pip=(x,y,k=1,flip=false)=>'<path d="'+shapes[suit]+'" fill="'+ink+'" transform="translate('+x+' '+y+') scale('+k+') rotate('+(flip?180:0)+')"/>';
+ const n=VALUES[rank]; let center='';
+ if(style==='minimal'||n===1) center=pip(50,72,1.65);
+ else if(n<=10){
+ const positions={2:[[50,39],[50,105]],3:[[50,39],[50,72],[50,105]],4:[[32,39],[68,39],[32,105],[68,105]],5:[[32,39],[68,39],[50,72],[32,105],[68,105]],6:[[32,39],[68,39],[32,72],[68,72],[32,105],[68,105]],7:[[32,39],[68,39],[50,55],[32,72],[68,72],[32,105],[68,105]],8:[[32,39],[68,39],[50,55],[32,72],[68,72],[50,89],[32,105],[68,105]],9:[[32,34],[68,34],[32,59],[68,59],[50,72],[32,85],[68,85],[32,110],[68,110]],10:[[32,34],[68,34],[50,47],[32,59],[68,59],[32,85],[68,85],[50,97],[32,110],[68,110]]};
+ center=positions[n].map(([x,y])=>pip(x,y,.49,y>72)).join('');
+ } else {
+ const crown=rank==='J'?'<path d="M37 33 Q50 18 63 33 L61 40 H39Z" fill="#294e79"/>':'<path d="M35 39 L32 25 43 32 50 21 57 32 68 25 65 39Z" fill="#e1b54c" stroke="#17212b"/>';
+ const portrait='<g stroke="#17212b" stroke-width="1.2"><path d="M25 72 L29 57 42 51 H58 L71 57 75 72Z" fill="'+(rank==='Q'?'#a82b43':'#294e79')+'"/><path d="M40 52 L50 65 60 52" fill="#e1b54c"/><ellipse cx="50" cy="44" rx="10" ry="13" fill="#f3d4a3"/><path d="M44 43h2m8 0h2m-9 7q3 2 6 0" fill="none"/>'+crown+'<path d="M31 59 L39 72 M69 59 L61 72" stroke="#e1b54c" stroke-width="4"/></g>';
+ center='<rect x="22" y="21" width="56" height="102" rx="2" fill="#f5ecd7" stroke="'+ink+'"/>'+portrait+'<g transform="rotate(180 50 72)">'+portrait+'</g>'+pip(29,31,.32)+pip(71,113,.32,true);
+ }
+ const corner='<text x="12" y="19" text-anchor="middle" font-family="Georgia,serif" font-size="17" font-weight="bold" fill="'+ink+'">'+rank+'</text>'+pip(12,29,.37);
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 144" role="img" aria-label="'+rank+' '+suit+'"><rect width="100" height="144" rx="7" fill="#fffdf7"/>'+center+corner+'<g transform="rotate(180 50 72)">'+corner+'</g></svg>';
+}
+
+function setupDOM() {
             const board = document.getElementById('board');
             board.innerHTML = ''; 
             calculateLayout(); // Initializes variables
@@ -367,9 +402,7 @@
                     el.innerHTML = `
                         <div class="card-inner">
                             <div class="card-front">
-                                <div class="card-top">${rank}<br><span class="suit-small">${suit}</span></div>
-                                <div class="card-center">${suit}</div>
-                                <div class="card-bottom">${rank}<br><span class="suit-small">${suit}</span></div>
+                                ${cardArtwork(rank,suit)}
                             </div>
                             <div class="card-back"></div>
                         </div>
@@ -578,6 +611,7 @@
             }
         });
 
+        boardEl.addEventListener('pointercancel',()=>{draggedCards.forEach(c=>c.el.classList.remove('dragging'));draggedCards=[];dragSourcePile=null;isDragging=false;renderAll();});
         boardEl.addEventListener('pointerup', (e) => {
             if (!draggedCards.length) return;
             boardEl.releasePointerCapture(e.pointerId);
@@ -735,9 +769,9 @@
             const cIdx = localStorage.getItem('ss_card') || 0;
             const pIdx = localStorage.getItem('ss_pattern') || 0;
 
-            const t = themeData.table[tIdx];
-            const c = themeData.card[cIdx];
-            const pStyle = themeData.pattern[pIdx];
+            const t = themeData.table[tIdx] || themeData.table[0];
+            const c = themeData.card[cIdx] || themeData.card[0];
+            const pStyle = themeData.pattern[pIdx] || themeData.pattern[0];
             
             const pColor = c === '#f5f5f5' ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.15)';
 
@@ -753,6 +787,11 @@
         // Boot
         setupDOM();
         initSettings();
+        const faceSelect=document.getElementById('face-style');
+        faceSelect.value=localStorage.getItem('ss_face')==='minimal'?'minimal':'classic';
+        function applyFaces(){deck.forEach(c=>c.el.querySelector('.card-front').innerHTML=cardArtwork(c.rank,c.suit,faceSelect.value));}
+        faceSelect.addEventListener('change',()=>{localStorage.setItem('ss_face',faceSelect.value);applyFaces();});
+        applyFaces();
         initGame();
 
     </script>
