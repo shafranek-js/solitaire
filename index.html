@@ -522,7 +522,7 @@ function setupDOM() {
         function isValidTarget(movingCards, targetId) {
             const bottomCard = movingCards[0];
             const targetArr = getPileArray(targetId);
-            if(!targetArr || targetArr.includes(bottomCard))return false;
+            if(!bottomCard || !targetArr || targetArr.includes(bottomCard))return false;
             const topTargetCard = targetArr[targetArr.length - 1];
 
             if (targetId.startsWith('foundation-')) {
@@ -539,13 +539,13 @@ function setupDOM() {
 
         function getDraggableCards(card) {
             const info = getPileKeyAndArray(card);
-            if (!info || !card.isFaceUp) return null;
+            if (!info || !card.isFaceUp || info.id==='stock') return null;
             if (info.id === 'waste' || info.id.startsWith('foundation-')) return info.idx === info.arr.length - 1 ? [card] : null;
-            return info.arr.slice(info.idx);
+            const run=info.arr.slice(info.idx);return run.every((c,i)=>c.isFaceUp&&(!i||(run[i-1].value===c.value+1&&run[i-1].color!==c.color)))?run:null;
         }
 
         function moveCards(cards, sourceArr, targetArr) {
-            if(won||sourceArr===targetArr)return;
+            if(won||sourceArr===targetArr||!cards.length)return;const targetIndex=piles.tableau.indexOf(targetArr),foundationIndex=piles.foundations.indexOf(targetArr);const targetId=targetIndex>=0?'tableau-'+targetIndex:foundationIndex>=0?'foundation-'+foundationIndex:null;const legal=getDraggableCards(cards[0]);if(!targetId||!legal||legal.length!==cards.length||!legal.every((c,i)=>c===cards[i])||!sourceArr.includes(cards[0])||!isValidTarget(cards,targetId))return;
             recordMove();startTimer();
             if(piles.foundations.includes(targetArr))standardScore+=10;else if(piles.foundations.includes(sourceArr))standardScore-=15;else if(sourceArr===piles.waste&&piles.tableau.includes(targetArr))standardScore+=5;standardScore=Math.max(0,standardScore);
             const idx = sourceArr.indexOf(cards[0]);
@@ -575,10 +575,10 @@ function setupDOM() {
                     if (isValidTarget(draggables, tId)) { moveCards(draggables, getPileArray(sourcePileId), getPileArray(tId)); return true; }
                 }
             }
-            if (sourcePileId === 'waste' || (sourcePileId.startsWith('tableau-') && getPileArray(sourcePileId)[0] !== draggables[0])) {
+            if (sourcePileId === 'waste' || sourcePileId.startsWith('tableau-') || sourcePileId.startsWith('foundation-')) {
                 for (let i=0; i<7; i++) {
                     const tId = `tableau-${i}`;
-                    if (tId !== sourcePileId && isValidTarget(draggables, tId)) { moveCards(draggables, getPileArray(sourcePileId), getPileArray(tId)); return true; }
+                    if (tId !== sourcePileId && !(sourcePileId.startsWith('tableau-')&&getPileArray(sourcePileId)[0]===draggables[0]&&!getPileArray(tId).length) && isValidTarget(draggables, tId)) { moveCards(draggables, getPileArray(sourcePileId), getPileArray(tId)); return true; }
                 }
             }
             return false;
@@ -595,7 +595,7 @@ function setupDOM() {
 
         let activeSolver=null;
 function cancelSolver(){if(activeSolver){activeSolver.terminate();activeSolver=null;document.getElementById('winnable-btn').textContent='Winnable';document.getElementById('solve-btn').disabled=false;}}
-function runSolver(state,callback){const worker=new Worker('solver-worker.js');activeSolver=worker;worker.onmessage=e=>{if(activeSolver!==worker)return;worker.terminate();activeSolver=null;callback(e.data);};worker.onerror=()=>{if(activeSolver!==worker)return;cancelSolver();document.getElementById('hint-message').textContent='Solver unavailable.';};worker.postMessage({id:1,state,draw:drawMode,limit:30000});}
+function runSolver(state,callback){let worker;try{worker=new Worker('solver-worker.js');}catch(e){document.getElementById('winnable-btn').textContent='Winnable';document.getElementById('solve-btn').disabled=false;document.getElementById('hint-message').textContent='Solver unavailable.';return;}activeSolver=worker;worker.onmessage=e=>{if(activeSolver!==worker)return;worker.terminate();activeSolver=null;callback(e.data);};worker.onerror=()=>{if(activeSolver!==worker)return;cancelSolver();document.getElementById('hint-message').textContent='Solver unavailable.';};worker.postMessage({id:1,state,draw:drawMode,limit:30000});}
 function randomDeal(random=Math.random){const a=deck.map(c=>c.id);for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}const tableau=Array.from({length:7},(_,i)=>Array.from({length:i+1},()=>a.pop()));return {stock:a,waste:[],foundations:[[],[],[],[]],tableau,faceUp:tableau.map(t=>t.at(-1)),moves:0,score:0};}
 function dailyChallenge(){if(draggedCards.length)return;const day=new Date().toISOString().slice(0,10);if(moveCount&&!won&&!confirm('Start the daily challenge?'))return;let seed=Number(day.replaceAll('-',''))+drawMode*100000000;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};const candidate=randomDeal(random);if(!won)logResult('abandoned');cancelSolver();gameId=newGameId();gameDrawMode=drawMode;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];initialDeal=candidate;restore(candidate);updateTimerUI();saveGame();document.getElementById('hint-message').textContent='Daily challenge · '+day+' · Draw '+drawMode;}
 function findWinnable(){if(activeSolver){cancelSolver();clearHint();return;}if(draggedCards.length)return;clearHint();let attempts=0;const msg=document.getElementById('hint-message');document.getElementById('winnable-btn').textContent='Cancel search';document.getElementById('solve-btn').disabled=true;function attempt(){const candidate=randomDeal();msg.textContent='Searching for a solvable deal ('+(++attempts)+'/12)…';runSolver(candidate,result=>{if(result.status==='solved'){if(!won)logResult('abandoned');gameId=newGameId();gameDrawMode=drawMode;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];initialDeal=candidate;restore(candidate);updateTimerUI();saveGame();cancelSolver();document.getElementById('winnable-btn').textContent='Winnable';document.getElementById('solve-btn').disabled=false;msg.textContent='Verified solvable deal.';}else if(attempts<12&&result.status==='unknown')attempt();else{document.getElementById('winnable-btn').textContent='Winnable';document.getElementById('solve-btn').disabled=false;msg.textContent='No verified deal found within the search limit. Try again.';}});}attempt();}
