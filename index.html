@@ -242,7 +242,7 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
 .settings-close {border:1px solid #ccc;border-radius:8px;background:#fff;color:#222;width:40px;height:40px;font-size:25px;cursor:pointer;}
 #settings-backdrop {position:fixed;inset:0;background:rgba(0,0,0,.24);z-index:2999;}
 #settings-backdrop[hidden]{display:none;}
-</style>
+#game-actions button{font:inherit;padding:6px 12px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer}#game-actions button:disabled{opacity:.35;cursor:default}</style>
 </head>
 <body>
 
@@ -255,7 +255,7 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
         </div>
     </div>
 
-    <div id="board"></div>
+    <div id="game-actions" style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px auto;color:var(--table-text)"><button id="undo-btn" onclick="undoMove()" disabled>↶ Undo</button><button id="redo-btn" onclick="redoMove()" disabled>↷ Redo</button><button onclick="replayGame()">Replay</button><span>Moves: <b id="move-count">0</b></span></div><div id="board"></div>
 
     <!-- Non-Blocking Bottom Drawer Menu -->
     <div id="settings-backdrop" hidden></div><div id="bottom-drawer" class="drawer closed" role="dialog" aria-modal="true" aria-labelledby="settings-title" inert>
@@ -296,6 +296,20 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
         const VALUES = { 'A':1, '2':2, '3':3, '4':4, '5':5, '6':6, '7':7, '8':8, '9':9, '10':10, 'J':11, 'Q':12, 'K':13 };
 
         let deck = [];
+let undoStack=[],redoStack=[],moveCount=0,initialDeal=null,won=false;
+const SAVE_KEY='ss_game_v1';
+function snapshot(){const ids=a=>a.map(c=>c.id);return {stock:ids(piles.stock),waste:ids(piles.waste),foundations:piles.foundations.map(ids),tableau:piles.tableau.map(ids),faceUp:deck.filter(c=>c.isFaceUp).map(c=>c.id),moves:moveCount};}
+function validSnapshot(s){if(!s||!Array.isArray(s.stock)||!Array.isArray(s.waste)||!Array.isArray(s.foundations)||s.foundations.length!==4||!Array.isArray(s.tableau)||s.tableau.length!==7||![...s.foundations,...s.tableau].every(Array.isArray)||!Array.isArray(s.faceUp)||!Number.isInteger(s.moves)||s.moves<0)return false;const ids=[...s.stock,...s.waste,...s.foundations.flat(),...s.tableau.flat()];const known=new Set(deck.map(c=>c.id));return ids.length===52&&new Set(ids).size===52&&ids.every(id=>known.has(id))&&s.faceUp.every(id=>known.has(id));}
+function restore(s){const map=new Map(deck.map(c=>[c.id,c]));const cards=a=>a.map(id=>map.get(id));draggedCards.forEach(c=>c.el.classList.remove('dragging'));draggedCards=[];dragSourcePile=null;isDragging=false;clearSelection();const up=new Set(s.faceUp);deck.forEach(c=>c.isFaceUp=up.has(c.id));piles={stock:cards(s.stock),waste:cards(s.waste),foundations:s.foundations.map(cards),tableau:s.tableau.map(cards)};moveCount=s.moves;won=piles.foundations.every(f=>f.length===13);if(won){stopTimer();isGameStarted=false;}calculateLayout();renderAll();updateHistoryUI();}
+function updateHistoryUI(){document.getElementById('undo-btn').disabled=!undoStack.length;document.getElementById('redo-btn').disabled=!redoStack.length;document.getElementById('move-count').textContent=moveCount;}
+function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({state:snapshot(),initialDeal,undoStack,redoStack,elapsedSeconds,started:isGameStarted}));}catch(e){console.warn('Game save unavailable',e);}}
+function recordMove(){undoStack.push(snapshot());redoStack=[];moveCount++;}
+function finishMove(){updateHistoryUI();saveGame();}
+function undoMove(){if(!undoStack.length||draggedCards.length)return;redoStack.push(snapshot());restore(undoStack.pop());if(!won)startTimer();saveGame();}
+function redoMove(){if(!redoStack.length||draggedCards.length)return;undoStack.push(snapshot());restore(redoStack.pop());if(!won)startTimer();saveGame();}
+function replayGame(){if(!initialDeal||draggedCards.length)return;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];restore(initialDeal);updateTimerUI();saveGame();}
+function loadGame(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(!d||!validSnapshot(d.state)||!validSnapshot(d.initialDeal)||!Array.isArray(d.undoStack)||!Array.isArray(d.redoStack)||!d.undoStack.every(validSnapshot)||!d.redoStack.every(validSnapshot))return false;initialDeal=d.initialDeal;undoStack=d.undoStack;redoStack=d.redoStack;elapsedSeconds=Number.isFinite(d.elapsedSeconds)?Math.max(0,Math.floor(d.elapsedSeconds)):0;restore(d.state);updateTimerUI();if(d.started&&!won)startTimer();return true;}catch(e){return false;}}
+
         let piles = { stock: [], waste: [], foundations: [[], [], [], []], tableau: [[], [], [], [], [], [], []] };
         
         let CARD_W = 80, CARD_H = 115, GAP = 15;
@@ -422,7 +436,7 @@ function setupDOM() {
         }
 
         function initGame() {
-            stopTimer(); elapsedSeconds = 0; isGameStarted = false; updateTimerUI();
+            stopTimer(); elapsedSeconds = 0; isGameStarted = false; won=false; undoStack=[];redoStack=[];moveCount=0; updateTimerUI();
             selectedCard = null; draggedCards = []; document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
             deck.forEach(c => { c.isFaceUp = false; c.el.classList.remove('face-up'); });
 
@@ -441,6 +455,7 @@ function setupDOM() {
                 }
             }
             piles.stock = shuffled;
+            initialDeal=snapshot();updateHistoryUI();saveGame();
             calculateLayout(); 
             renderAll();
         }
@@ -492,6 +507,7 @@ function setupDOM() {
         function isValidTarget(movingCards, targetId) {
             const bottomCard = movingCards[0];
             const targetArr = getPileArray(targetId);
+            if(!targetArr || targetArr.includes(bottomCard))return false;
             const topTargetCard = targetArr[targetArr.length - 1];
 
             if (targetId.startsWith('foundation-')) {
@@ -501,7 +517,7 @@ function setupDOM() {
             }
             if (targetId.startsWith('tableau-')) {
                 if (!topTargetCard) return bottomCard.value === 13;
-                return bottomCard.color !== topTargetCard.color && bottomCard.value === topTargetCard.value - 1;
+                return topTargetCard.isFaceUp && bottomCard.color !== topTargetCard.color && bottomCard.value === topTargetCard.value - 1;
             }
             return false;
         }
@@ -514,7 +530,8 @@ function setupDOM() {
         }
 
         function moveCards(cards, sourceArr, targetArr) {
-            startTimer();
+            if(won||sourceArr===targetArr)return;
+            recordMove();startTimer();
             const idx = sourceArr.indexOf(cards[0]);
             sourceArr.splice(idx, cards.length);
             targetArr.push(...cards);
@@ -529,7 +546,7 @@ function setupDOM() {
             
             calculateLayout();
             renderAll();
-            checkWin();
+            checkWin();finishMove();
         }
 
         function attemptAutoMove(card, sourcePileId) {
@@ -552,11 +569,12 @@ function setupDOM() {
         }
 
         function handleStockClick() {
-            startTimer(); clearSelection();
+            if(won||(!piles.stock.length&&!piles.waste.length))return;
+            recordMove();startTimer(); clearSelection();
             if (piles.stock.length > 0) piles.waste.push(piles.stock.pop());
             else while (piles.waste.length > 0) piles.stock.push(piles.waste.pop());
             calculateLayout();
-            renderAll();
+            renderAll();finishMove();
         }
 
         function clearSelection() {
@@ -568,6 +586,7 @@ function setupDOM() {
         const boardEl = document.getElementById('board');
 
         boardEl.addEventListener('pointerdown', (e) => {
+            if(won)return;
             if (e.target.closest('.stock-empty')) { handleStockClick(); return; }
             const cardEl = e.target.closest('.card');
             if (!cardEl) { clearSelection(); return; }
@@ -663,7 +682,7 @@ function setupDOM() {
         function startTimer() {
             if (!isGameStarted) {
                 isGameStarted = true;
-                timerInterval = setInterval(() => { elapsedSeconds++; updateTimerUI(); }, 1000);
+                timerInterval = setInterval(() => { elapsedSeconds++; updateTimerUI(); if(elapsedSeconds%5===0)saveGame(); }, 1000);
             }
         }
         function stopTimer() { clearInterval(timerInterval); }
@@ -672,8 +691,8 @@ function setupDOM() {
         function updateBestTimeUI() { document.getElementById('best-time').innerText = bestTime ? formatTime(bestTime) : '--:--'; }
 
         function checkWin() {
-            if (piles.foundations.every(f => f.length === 13)) {
-                stopTimer();
+            if (!won && piles.foundations.every(f => f.length === 13)) {
+                won=true;stopTimer();isGameStarted=false;
                 setTimeout(() => alert(`🎉 You Won! Time: ${formatTime(elapsedSeconds)} 🎉`), 300);
                 if (!bestTime || elapsedSeconds < bestTime) {
                     bestTime = elapsedSeconds;
@@ -804,7 +823,8 @@ document.addEventListener('keydown',e=>{const drawer=document.getElementById('bo
         function applyFaces(){deck.forEach(c=>{const front=c.el.querySelector('.card-front');front.innerHTML=cardArtwork(c.rank,c.suit,faceSelect.value);if(['poker','bridge'].includes(faceSelect.value)){const selectedDeck=faceSelect.value;const img=new Image();img.alt=c.rank+' '+c.suit;img.style.cssText='width:100%;height:100%;display:block;position:absolute;inset:0;pointer-events:none;object-fit:contain';img.onload=()=>{if(faceSelect.value===selectedDeck)front.replaceChildren(img);};img.src='assets/cards/'+selectedDeck+'/'+(c.rank==='10'?'T':c.rank)+({'♥':'H','♦':'D','♣':'C','♠':'S'}[c.suit])+'.svg';}});}
         faceSelect.addEventListener('change',()=>{localStorage.setItem('ss_face',faceSelect.value);applyFaces();});
         applyFaces();
-        initGame();
+        if(!loadGame())initGame();
+        window.addEventListener("pagehide",saveGame);
 
     </script>
 </body>
