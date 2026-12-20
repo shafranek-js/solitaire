@@ -43,3 +43,8 @@ test('repeated deals and responsiveness',async({page})=>{
  console.log('New Game latency ms:',JSON.stringify(result.times));
  expect(Math.max(...result.times)).toBeLessThan(1500);
 });
+
+test('animated auto finish completes a verified endgame',async({page})=>{
+ await page.goto(base);await page.evaluate(()=>{const suits=['♥','♦','♣','♠'],ranks=['A','2','3','4','5','6','7','8','9','10','J','Q'];const foundations=suits.map(s=>ranks.map(r=>'card-'+s+'-'+r)),tableau=[...suits.map(s=>['card-'+s+'-K']),[],[],[]];restore({stock:[],waste:[],foundations,tableau,faceUp:[...foundations.flat(),...tableau.flat()],moves:0,score:0});});
+ page.on('dialog',d=>d.accept());await expect(page.locator('#complete-btn')).toBeVisible();await page.locator('#complete-btn').click();await expect.poll(()=>page.evaluate(()=>snapshot().foundations.map(f=>f.length))).toEqual([13,13,13,13]);await expect(page.locator('#complete-btn')).toBeHidden();
+});
