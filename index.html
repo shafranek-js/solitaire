@@ -290,6 +290,7 @@ body{padding:0 6px 6px;min-height:100dvh;overflow-x:hidden}.compact-header{displ
     </div>
 
     <script src="verified-deals.js"></script>
+<script src="deal-provider.js"></script>
 <script>
         // --- Core Data & Rules ---
         const SUITS = ['♥', '♦', '♣', '♠'];
@@ -437,7 +438,7 @@ function setupDOM() {
         }
 
         function verifiedDeal(index){const rows=globalThis.VerifiedDeals?.[drawMode];if(!rows?.length)return null;let seed=rows[index%rows.length].seed;return randomDeal(()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;});}
-function initGame(random=false){const rows=globalThis.VerifiedDeals?.[drawMode];const candidate=random?randomDeal():verifiedDeal(Math.floor(Math.random()*(rows?.length||1)));if(!candidate){document.getElementById('hint-message').textContent='Verified deals unavailable.';return;}if(!won)logResult('abandoned');cancelSolver();gameId=newGameId();gameDrawMode=drawMode;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];initialDeal=candidate;restore(candidate);updateTimerUI();saveGame();document.getElementById('hint-message').textContent=random?'Random deal · solvability not guaranteed':'Verified solvable deal';}
+function initGame(random=false){const rows=globalThis.VerifiedDeals?.[drawMode];const candidate=random?randomDeal():(globalThis.DealProvider?.take(drawMode)||verifiedDeal(Math.floor(Math.random()*(rows?.length||1))));if(!candidate){document.getElementById('hint-message').textContent='Verified deals unavailable.';return;}if(!won)logResult('abandoned');cancelSolver();gameId=newGameId();gameDrawMode=drawMode;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];initialDeal=candidate;restore(candidate);updateTimerUI();saveGame();document.getElementById('hint-message').textContent=random?'Random deal · solvability not guaranteed':'Verified solvable deal';}
         // --- Rendering ---
         function renderAll() {
             if(!draggedCards.length)calculateLayout();
@@ -825,7 +826,7 @@ document.addEventListener('keydown',e=>{const drawer=document.getElementById('bo
         applyFaces();
         initPersonalization();
         setRelaxed(localStorage.getItem("ss_relaxed")==="true");
-        if(!loadGame())initGame();
+        const restoredGame=loadGame();globalThis.DealProvider?.start();if(!restoredGame)initGame();
         setScoreMode(localStorage.getItem("ss_score_mode"));
         window.addEventListener("pagehide",saveGame);if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(console.warn);
 document.addEventListener('keydown',e=>{if(!document.getElementById('bottom-drawer').classList.contains('closed')||e.target.closest('input,select,textarea,button')||e.altKey)return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redoMove():undoMove();}else if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redoMove();}else if(!e.ctrlKey&&!e.metaKey&&(k==='h'||e.code==='Space')){if(document.getElementById('main-menu').open||document.querySelector('dialog[open]')||e.target.closest('summary,[contenteditable=true]'))return;e.preventDefault();if(!e.repeat)showHint();}});
