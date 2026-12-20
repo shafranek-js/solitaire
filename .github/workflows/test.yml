@@ -11,3 +11,5 @@ jobs:
       - run: node tests/solver.test.cjs
 
       - run: node tests/engine.test.cjs
+
+      - run: node tests/provider.test.cjs
