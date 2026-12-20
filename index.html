@@ -255,7 +255,7 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
         </div>
     </div>
 
-    <div id="game-actions" style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px auto;color:var(--table-text)"><button id="undo-btn" onclick="undoMove()" disabled>↶ Undo</button><button id="redo-btn" onclick="redoMove()" disabled>↷ Redo</button><button onclick="replayGame()">Replay</button><button onclick="showHint()">Hint</button><button id="complete-btn" onclick="autoComplete()" disabled>Auto Finish</button><span>Moves: <b id="move-count">0</b></span></div><div id="hint-message" role="status" style="text-align:center;min-height:1.2em;color:var(--table-text);font-size:.85rem"></div><div id="board"></div>
+    <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;color:var(--table-text)"><label>Draw <select id="draw-mode" onchange="changeDrawMode(this.value)"><option value="1">1</option><option value="3">3</option></select></label><label><input type="checkbox" id="relaxed-mode" onchange="setRelaxed(this.checked)"> Relaxed</label></div><div id="game-actions" style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px auto;color:var(--table-text)"><button id="undo-btn" onclick="undoMove()" disabled>↶ Undo</button><button id="redo-btn" onclick="redoMove()" disabled>↷ Redo</button><button onclick="replayGame()">Replay</button><button onclick="showHint()">Hint</button><button id="complete-btn" onclick="autoComplete()" disabled>Auto Finish</button><span>Moves: <b id="move-count">0</b></span></div><div id="hint-message" role="status" style="text-align:center;min-height:1.2em;color:var(--table-text);font-size:.85rem"></div><div id="board"></div>
 
     <!-- Non-Blocking Bottom Drawer Menu -->
     <div id="settings-backdrop" hidden></div><div id="bottom-drawer" class="drawer closed" role="dialog" aria-modal="true" aria-labelledby="settings-title" inert>
@@ -298,17 +298,21 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
         let deck = [];
 let undoStack=[],redoStack=[],moveCount=0,initialDeal=null,won=false;
 const SAVE_KEY='ss_game_v1';
+let drawMode=1,relaxed=false;
+function setRelaxed(v){relaxed=!!v;document.getElementById('relaxed-mode').checked=relaxed;document.getElementById('timer').parentElement.hidden=relaxed;document.getElementById('best-time').parentElement.hidden=relaxed;try{localStorage.setItem('ss_relaxed',String(relaxed));}catch(e){}}
+function changeDrawMode(v){const next=Number(v);if(![1,3].includes(next)||next===drawMode)return;if(moveCount&&!confirm('Start a new game with Draw '+next+'?')){document.getElementById('draw-mode').value=String(drawMode);return;}drawMode=next;initGame();}
+
 function snapshot(){const ids=a=>a.map(c=>c.id);return {stock:ids(piles.stock),waste:ids(piles.waste),foundations:piles.foundations.map(ids),tableau:piles.tableau.map(ids),faceUp:deck.filter(c=>c.isFaceUp).map(c=>c.id),moves:moveCount};}
 function validSnapshot(s){if(!s||!Array.isArray(s.stock)||!Array.isArray(s.waste)||!Array.isArray(s.foundations)||s.foundations.length!==4||!Array.isArray(s.tableau)||s.tableau.length!==7||![...s.foundations,...s.tableau].every(Array.isArray)||!Array.isArray(s.faceUp)||!Number.isInteger(s.moves)||s.moves<0)return false;const ids=[...s.stock,...s.waste,...s.foundations.flat(),...s.tableau.flat()];const known=new Set(deck.map(c=>c.id));return ids.length===52&&new Set(ids).size===52&&ids.every(id=>known.has(id))&&s.faceUp.every(id=>known.has(id));}
 function restore(s){clearHint();const map=new Map(deck.map(c=>[c.id,c]));const cards=a=>a.map(id=>map.get(id));draggedCards.forEach(c=>c.el.classList.remove('dragging'));draggedCards=[];dragSourcePile=null;isDragging=false;clearSelection();const up=new Set(s.faceUp);deck.forEach(c=>c.isFaceUp=up.has(c.id));piles={stock:cards(s.stock),waste:cards(s.waste),foundations:s.foundations.map(cards),tableau:s.tableau.map(cards)};moveCount=s.moves;won=piles.foundations.every(f=>f.length===13);if(won){stopTimer();isGameStarted=false;}calculateLayout();renderAll();updateHistoryUI();}
 function updateHistoryUI(){document.getElementById("complete-btn").disabled=!completionPlan();document.getElementById('undo-btn').disabled=!undoStack.length;document.getElementById('redo-btn').disabled=!redoStack.length;document.getElementById('move-count').textContent=moveCount;}
-function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({state:snapshot(),initialDeal,undoStack,redoStack,elapsedSeconds,started:isGameStarted}));}catch(e){console.warn('Game save unavailable',e);}}
+function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({state:snapshot(),initialDeal,undoStack,redoStack,elapsedSeconds,drawMode,started:isGameStarted}));}catch(e){console.warn('Game save unavailable',e);}}
 function recordMove(){clearHint();undoStack.push(snapshot());redoStack=[];moveCount++;}
 function finishMove(){updateHistoryUI();saveGame();}
 function undoMove(){if(!undoStack.length||draggedCards.length)return;redoStack.push(snapshot());restore(undoStack.pop());if(!won)startTimer();saveGame();}
 function redoMove(){if(!redoStack.length||draggedCards.length)return;undoStack.push(snapshot());restore(redoStack.pop());if(!won)startTimer();saveGame();}
 function replayGame(){if(!initialDeal||draggedCards.length)return;stopTimer();elapsedSeconds=0;isGameStarted=false;undoStack=[];redoStack=[];restore(initialDeal);updateTimerUI();saveGame();}
-function loadGame(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(!d||!validSnapshot(d.state)||!validSnapshot(d.initialDeal)||!Array.isArray(d.undoStack)||!Array.isArray(d.redoStack)||!d.undoStack.every(validSnapshot)||!d.redoStack.every(validSnapshot))return false;initialDeal=d.initialDeal;undoStack=d.undoStack;redoStack=d.redoStack;elapsedSeconds=Number.isFinite(d.elapsedSeconds)?Math.max(0,Math.floor(d.elapsedSeconds)):0;restore(d.state);updateTimerUI();if(d.started&&!won)startTimer();return true;}catch(e){return false;}}
+function loadGame(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(!d||!validSnapshot(d.state)||!validSnapshot(d.initialDeal)||!Array.isArray(d.undoStack)||!Array.isArray(d.redoStack)||!d.undoStack.every(validSnapshot)||!d.redoStack.every(validSnapshot))return false;drawMode=d.drawMode===3?3:1;document.getElementById("draw-mode").value=String(drawMode);initialDeal=d.initialDeal;undoStack=d.undoStack;redoStack=d.redoStack;elapsedSeconds=Number.isFinite(d.elapsedSeconds)?Math.max(0,Math.floor(d.elapsedSeconds)):0;restore(d.state);updateTimerUI();if(d.started&&!won)startTimer();return true;}catch(e){return false;}}
 
         let piles = { stock: [], waste: [], foundations: [[], [], [], []], tableau: [[], [], [], [], [], [], []] };
         
@@ -464,7 +468,7 @@ function setupDOM() {
         function renderAll() {
             let zBase = 10;
             piles.stock.forEach((card, idx) => updateCard(card, POS.stock.x, POS.stock.y, zBase + idx, false));
-            piles.waste.forEach((card, idx) => updateCard(card, POS.waste.x, POS.waste.y, zBase + idx, true));
+            piles.waste.forEach((card, idx) => {const fan=drawMode===3?Math.max(0,idx-Math.max(0,piles.waste.length-3))*CARD_W*.22:0;updateCard(card, POS.waste.x+fan, POS.waste.y, zBase + idx, true);});
             piles.foundations.forEach((pile, fIdx) => {
                 pile.forEach((card, idx) => updateCard(card, POS.founds[fIdx].x, POS.founds[fIdx].y, zBase + idx, true));
             });
@@ -571,7 +575,7 @@ function setupDOM() {
         function handleStockClick() {
             if(won||(!piles.stock.length&&!piles.waste.length))return;
             recordMove();startTimer(); clearSelection();
-            if (piles.stock.length > 0) piles.waste.push(piles.stock.pop());
+            if (piles.stock.length > 0) {for(let i=0;i<drawMode&&piles.stock.length;i++)piles.waste.push(piles.stock.pop());}
             else while (piles.waste.length > 0) piles.stock.push(piles.waste.pop());
             calculateLayout();
             renderAll();finishMove();
@@ -580,7 +584,7 @@ function setupDOM() {
         function clearHint(){document.querySelectorAll('.hint-source,.hint-target,.legal-target').forEach(e=>e.classList.remove('hint-source','hint-target','legal-target'));document.getElementById('hint-message').textContent='';}
 function targetElement(id){const a=getPileArray(id);return a.length?a[a.length-1].el:document.getElementById(id.replace('foundation-','ph-found-').replace('tableau-','ph-tab-'));}
 function legalMoves(){const result=[];const sources=[['waste',piles.waste],...piles.tableau.map((a,i)=>['tableau-'+i,a])];for(const [id,a] of sources){for(let i=0;i<a.length;i++){if(id==='waste'&&i!==a.length-1)continue;const c=a[i];if(!c.isFaceUp)continue;const cards=getDraggableCards(c);if(!cards)continue;for(const t of [...piles.foundations.map((_,j)=>'foundation-'+j),...piles.tableau.map((_,j)=>'tableau-'+j)]){if(t===id||!isValidTarget(cards,t))continue;const target=getPileArray(t);if(t.startsWith('tableau-')&&!target.length&&id.startsWith('tableau-')&&i===0)continue;let score=(id==='waste'?35:0)+(i>0&&!a[i-1].isFaceUp?100:0)+(t.startsWith('foundation-')?40:0);result.push({c,t,score});}}}return result.sort((a,b)=>b.score-a.score);}
-function showHint(){clearHint();if(won||draggedCards.length)return;const m=legalMoves()[0];const msg=document.getElementById('hint-message');if(m){m.c.el.classList.add('hint-source');targetElement(m.t)?.classList.add('hint-target');msg.textContent='Move '+m.c.rank+m.c.suit+' to the highlighted pile.';}else if(piles.stock.length||piles.waste.length){(piles.stock.at(-1)?.el||document.getElementById('ph-stock')).classList.add('hint-target');msg.textContent=piles.stock.length?'Draw a card.':'Recycle the stock.';}else msg.textContent='No forward move found. Try Undo.';}
+function showHint(){clearHint();if(won||draggedCards.length)return;const m=legalMoves()[0];const msg=document.getElementById('hint-message');if(m){m.c.el.classList.add('hint-source');targetElement(m.t)?.classList.add('hint-target');msg.textContent='Move '+m.c.rank+m.c.suit+' to the highlighted pile.';}else if(piles.stock.length||piles.waste.length){(piles.stock.at(-1)?.el||document.getElementById('ph-stock')).classList.add('hint-target');msg.textContent=piles.stock.length?(drawMode===3?'Draw up to three cards.':'Draw a card.'):'Recycle the stock.';}else msg.textContent='No forward move found. Try Undo.';}
 function completionPlan(){if(won||piles.stock.length||piles.waste.length||piles.tableau.some(a=>a.some(c=>!c.isFaceUp)))return null;const tabs=piles.tableau.map(a=>a.slice()),fs=piles.foundations.map(a=>a.slice()),plan=[];while(tabs.some(a=>a.length)){let found=false;for(let i=0;i<tabs.length&&!found;i++){const c=tabs[i].at(-1);if(!c)continue;const j=fs.findIndex(a=>a.length?a.at(-1).suit===c.suit&&a.at(-1).value+1===c.value:c.value===1);if(j>=0){fs[j].push(tabs[i].pop());plan.push([i,j]);found=true;}}if(!found)return null;}return fs.every(a=>a.length===13)?plan:null;}
 function autoComplete(){if(draggedCards.length)return;const plan=completionPlan();if(!plan)return;for(const [i,j] of plan)moveCards([piles.tableau[i].at(-1)],piles.tableau[i],piles.foundations[j]);}
 function highlightTargets(cards,source){for(const id of [...piles.foundations.map((_,i)=>'foundation-'+i),...piles.tableau.map((_,i)=>'tableau-'+i)])if(id!==source&&isValidTarget(cards,id))targetElement(id)?.classList.add('legal-target');}
@@ -701,7 +705,7 @@ function clearSelection() {
             if (!won && piles.foundations.every(f => f.length === 13)) {
                 won=true;stopTimer();isGameStarted=false;
                 setTimeout(() => alert(`🎉 You Won! Time: ${formatTime(elapsedSeconds)} 🎉`), 300);
-                if (!bestTime || elapsedSeconds < bestTime) {
+                if (!relaxed && drawMode===1 && (!bestTime || elapsedSeconds < bestTime)) {
                     bestTime = elapsedSeconds;
                     localStorage.setItem('simpleSolitaireBestTime', bestTime);
                     updateBestTimeUI();
@@ -830,6 +834,7 @@ document.addEventListener('keydown',e=>{const drawer=document.getElementById('bo
         function applyFaces(){deck.forEach(c=>{const front=c.el.querySelector('.card-front');front.innerHTML=cardArtwork(c.rank,c.suit,faceSelect.value);if(['poker','bridge'].includes(faceSelect.value)){const selectedDeck=faceSelect.value;const img=new Image();img.alt=c.rank+' '+c.suit;img.style.cssText='width:100%;height:100%;display:block;position:absolute;inset:0;pointer-events:none;object-fit:contain';img.onload=()=>{if(faceSelect.value===selectedDeck)front.replaceChildren(img);};img.src='assets/cards/'+selectedDeck+'/'+(c.rank==='10'?'T':c.rank)+({'♥':'H','♦':'D','♣':'C','♠':'S'}[c.suit])+'.svg';}});}
         faceSelect.addEventListener('change',()=>{localStorage.setItem('ss_face',faceSelect.value);applyFaces();});
         applyFaces();
+        setRelaxed(localStorage.getItem("ss_relaxed")==="true");
         if(!loadGame())initGame();
         window.addEventListener("pagehide",saveGame);
 document.addEventListener('keydown',e=>{if(!document.getElementById('bottom-drawer').classList.contains('closed')||e.target.closest('input,select,textarea,button')||e.altKey)return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redoMove():undoMove();}else if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redoMove();}else if(!e.ctrlKey&&!e.metaKey&&k==='h'){e.preventDefault();showHint();}});
