@@ -242,7 +242,7 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
 .settings-close {border:1px solid #ccc;border-radius:8px;background:#fff;color:#222;width:40px;height:40px;font-size:25px;cursor:pointer;}
 #settings-backdrop {position:fixed;inset:0;background:rgba(0,0,0,.24);z-index:2999;}
 #settings-backdrop[hidden]{display:none;}
-#game-actions button{font:inherit;padding:6px 12px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer}#game-actions button:disabled{opacity:.35;cursor:default}</style>
+#game-actions button{font:inherit;padding:6px 12px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer}#game-actions button:disabled{opacity:.35;cursor:default}.card.hint-source,.card.hint-target,.pile-placeholder.hint-target{outline:3px solid #ffd45a;outline-offset:2px}.card.legal-target,.pile-placeholder.legal-target{outline:2px solid #70e7ae;outline-offset:2px}</style>
 </head>
 <body>
 
@@ -255,7 +255,7 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
         </div>
     </div>
 
-    <div id="game-actions" style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px auto;color:var(--table-text)"><button id="undo-btn" onclick="undoMove()" disabled>↶ Undo</button><button id="redo-btn" onclick="redoMove()" disabled>↷ Redo</button><button onclick="replayGame()">Replay</button><span>Moves: <b id="move-count">0</b></span></div><div id="board"></div>
+    <div id="game-actions" style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px auto;color:var(--table-text)"><button id="undo-btn" onclick="undoMove()" disabled>↶ Undo</button><button id="redo-btn" onclick="redoMove()" disabled>↷ Redo</button><button onclick="replayGame()">Replay</button><button onclick="showHint()">Hint</button><button id="complete-btn" onclick="autoComplete()" disabled>Auto Finish</button><span>Moves: <b id="move-count">0</b></span></div><div id="hint-message" role="status" style="text-align:center;min-height:1.2em;color:var(--table-text);font-size:.85rem"></div><div id="board"></div>
 
     <!-- Non-Blocking Bottom Drawer Menu -->
     <div id="settings-backdrop" hidden></div><div id="bottom-drawer" class="drawer closed" role="dialog" aria-modal="true" aria-labelledby="settings-title" inert>
@@ -300,10 +300,10 @@ let undoStack=[],redoStack=[],moveCount=0,initialDeal=null,won=false;
 const SAVE_KEY='ss_game_v1';
 function snapshot(){const ids=a=>a.map(c=>c.id);return {stock:ids(piles.stock),waste:ids(piles.waste),foundations:piles.foundations.map(ids),tableau:piles.tableau.map(ids),faceUp:deck.filter(c=>c.isFaceUp).map(c=>c.id),moves:moveCount};}
 function validSnapshot(s){if(!s||!Array.isArray(s.stock)||!Array.isArray(s.waste)||!Array.isArray(s.foundations)||s.foundations.length!==4||!Array.isArray(s.tableau)||s.tableau.length!==7||![...s.foundations,...s.tableau].every(Array.isArray)||!Array.isArray(s.faceUp)||!Number.isInteger(s.moves)||s.moves<0)return false;const ids=[...s.stock,...s.waste,...s.foundations.flat(),...s.tableau.flat()];const known=new Set(deck.map(c=>c.id));return ids.length===52&&new Set(ids).size===52&&ids.every(id=>known.has(id))&&s.faceUp.every(id=>known.has(id));}
-function restore(s){const map=new Map(deck.map(c=>[c.id,c]));const cards=a=>a.map(id=>map.get(id));draggedCards.forEach(c=>c.el.classList.remove('dragging'));draggedCards=[];dragSourcePile=null;isDragging=false;clearSelection();const up=new Set(s.faceUp);deck.forEach(c=>c.isFaceUp=up.has(c.id));piles={stock:cards(s.stock),waste:cards(s.waste),foundations:s.foundations.map(cards),tableau:s.tableau.map(cards)};moveCount=s.moves;won=piles.foundations.every(f=>f.length===13);if(won){stopTimer();isGameStarted=false;}calculateLayout();renderAll();updateHistoryUI();}
-function updateHistoryUI(){document.getElementById('undo-btn').disabled=!undoStack.length;document.getElementById('redo-btn').disabled=!redoStack.length;document.getElementById('move-count').textContent=moveCount;}
+function restore(s){clearHint();const map=new Map(deck.map(c=>[c.id,c]));const cards=a=>a.map(id=>map.get(id));draggedCards.forEach(c=>c.el.classList.remove('dragging'));draggedCards=[];dragSourcePile=null;isDragging=false;clearSelection();const up=new Set(s.faceUp);deck.forEach(c=>c.isFaceUp=up.has(c.id));piles={stock:cards(s.stock),waste:cards(s.waste),foundations:s.foundations.map(cards),tableau:s.tableau.map(cards)};moveCount=s.moves;won=piles.foundations.every(f=>f.length===13);if(won){stopTimer();isGameStarted=false;}calculateLayout();renderAll();updateHistoryUI();}
+function updateHistoryUI(){document.getElementById("complete-btn").disabled=!completionPlan();document.getElementById('undo-btn').disabled=!undoStack.length;document.getElementById('redo-btn').disabled=!redoStack.length;document.getElementById('move-count').textContent=moveCount;}
 function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({state:snapshot(),initialDeal,undoStack,redoStack,elapsedSeconds,started:isGameStarted}));}catch(e){console.warn('Game save unavailable',e);}}
-function recordMove(){undoStack.push(snapshot());redoStack=[];moveCount++;}
+function recordMove(){clearHint();undoStack.push(snapshot());redoStack=[];moveCount++;}
 function finishMove(){updateHistoryUI();saveGame();}
 function undoMove(){if(!undoStack.length||draggedCards.length)return;redoStack.push(snapshot());restore(undoStack.pop());if(!won)startTimer();saveGame();}
 function redoMove(){if(!redoStack.length||draggedCards.length)return;undoStack.push(snapshot());restore(redoStack.pop());if(!won)startTimer();saveGame();}
@@ -435,7 +435,7 @@ function setupDOM() {
             updateBestTimeUI();
         }
 
-        function initGame() {
+        function initGame() {clearHint();
             stopTimer(); elapsedSeconds = 0; isGameStarted = false; won=false; undoStack=[];redoStack=[];moveCount=0; updateTimerUI();
             selectedCard = null; draggedCards = []; document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
             deck.forEach(c => { c.isFaceUp = false; c.el.classList.remove('face-up'); });
@@ -577,7 +577,14 @@ function setupDOM() {
             renderAll();finishMove();
         }
 
-        function clearSelection() {
+        function clearHint(){document.querySelectorAll('.hint-source,.hint-target,.legal-target').forEach(e=>e.classList.remove('hint-source','hint-target','legal-target'));document.getElementById('hint-message').textContent='';}
+function targetElement(id){const a=getPileArray(id);return a.length?a[a.length-1].el:document.getElementById(id.replace('foundation-','ph-found-').replace('tableau-','ph-tab-'));}
+function legalMoves(){const result=[];const sources=[['waste',piles.waste],...piles.tableau.map((a,i)=>['tableau-'+i,a])];for(const [id,a] of sources){for(let i=0;i<a.length;i++){if(id==='waste'&&i!==a.length-1)continue;const c=a[i];if(!c.isFaceUp)continue;const cards=getDraggableCards(c);if(!cards)continue;for(const t of [...piles.foundations.map((_,j)=>'foundation-'+j),...piles.tableau.map((_,j)=>'tableau-'+j)]){if(t===id||!isValidTarget(cards,t))continue;const target=getPileArray(t);if(t.startsWith('tableau-')&&!target.length&&id.startsWith('tableau-')&&i===0)continue;let score=(id==='waste'?35:0)+(i>0&&!a[i-1].isFaceUp?100:0)+(t.startsWith('foundation-')?40:0);result.push({c,t,score});}}}return result.sort((a,b)=>b.score-a.score);}
+function showHint(){clearHint();if(won||draggedCards.length)return;const m=legalMoves()[0];const msg=document.getElementById('hint-message');if(m){m.c.el.classList.add('hint-source');targetElement(m.t)?.classList.add('hint-target');msg.textContent='Move '+m.c.rank+m.c.suit+' to the highlighted pile.';}else if(piles.stock.length||piles.waste.length){(piles.stock.at(-1)?.el||document.getElementById('ph-stock')).classList.add('hint-target');msg.textContent=piles.stock.length?'Draw a card.':'Recycle the stock.';}else msg.textContent='No forward move found. Try Undo.';}
+function completionPlan(){if(won||piles.stock.length||piles.waste.length||piles.tableau.some(a=>a.some(c=>!c.isFaceUp)))return null;const tabs=piles.tableau.map(a=>a.slice()),fs=piles.foundations.map(a=>a.slice()),plan=[];while(tabs.some(a=>a.length)){let found=false;for(let i=0;i<tabs.length&&!found;i++){const c=tabs[i].at(-1);if(!c)continue;const j=fs.findIndex(a=>a.length?a.at(-1).suit===c.suit&&a.at(-1).value+1===c.value:c.value===1);if(j>=0){fs[j].push(tabs[i].pop());plan.push([i,j]);found=true;}}if(!found)return null;}return fs.every(a=>a.length===13)?plan:null;}
+function autoComplete(){if(draggedCards.length)return;const plan=completionPlan();if(!plan)return;for(const [i,j] of plan)moveCards([piles.tableau[i].at(-1)],piles.tableau[i],piles.foundations[j]);}
+function highlightTargets(cards,source){for(const id of [...piles.foundations.map((_,i)=>'foundation-'+i),...piles.tableau.map((_,i)=>'tableau-'+i)])if(id!==source&&isValidTarget(cards,id))targetElement(id)?.classList.add('legal-target');}
+function clearSelection() {
             selectedCard = null;
             document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
         }
@@ -619,7 +626,7 @@ function setupDOM() {
             const dx = e.clientX - pointerStartX;
             const dy = e.clientY - pointerStartY;
             
-            if (!isDragging && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
+            if (!isDragging && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {clearHint();highlightTargets(draggedCards,dragSourcePile);
                 isDragging = true;
                 draggedCards.forEach(c => {
                     c.el.classList.add('dragging');
@@ -637,8 +644,8 @@ function setupDOM() {
             }
         });
 
-        boardEl.addEventListener('pointercancel',()=>{draggedCards.forEach(c=>c.el.classList.remove('dragging'));draggedCards=[];dragSourcePile=null;isDragging=false;renderAll();});
-        boardEl.addEventListener('pointerup', (e) => {
+        boardEl.addEventListener('pointercancel',()=>{clearHint();draggedCards.forEach(c=>c.el.classList.remove('dragging'));draggedCards=[];dragSourcePile=null;isDragging=false;renderAll();});
+        boardEl.addEventListener('pointerup', (e) => {clearHint();
             if (!draggedCards.length) return;
             boardEl.releasePointerCapture(e.pointerId);
             
@@ -665,7 +672,7 @@ function setupDOM() {
                         if(tArr.length > 0) zy = boardRect.top + parseFloat(tArr[tArr.length-1].el.style.top) + CARD_H/2;
                     }
                     const dist = Math.hypot(cardCenter.x - zx, cardCenter.y - zy);
-                    if (dist < CARD_W && dist < minDistance) { minDistance = dist; bestTarget = zone.id; }
+                    if (zone.id!==dragSourcePile && isValidTarget(draggedCards,zone.id) && dist < CARD_W && dist < minDistance) { minDistance = dist; bestTarget = zone.id; }
                 });
 
                 if (bestTarget && isValidTarget(draggedCards, bestTarget)) {
@@ -825,6 +832,7 @@ document.addEventListener('keydown',e=>{const drawer=document.getElementById('bo
         applyFaces();
         if(!loadGame())initGame();
         window.addEventListener("pagehide",saveGame);
+document.addEventListener('keydown',e=>{if(!document.getElementById('bottom-drawer').classList.contains('closed')||e.target.closest('input,select,textarea,button')||e.altKey)return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redoMove():undoMove();}else if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redoMove();}else if(!e.ctrlKey&&!e.metaKey&&k==='h'){e.preventDefault();showHint();}});
 
     </script>
 </body>
