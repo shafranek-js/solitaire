@@ -243,20 +243,17 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
 #settings-backdrop {position:fixed;inset:0;background:rgba(0,0,0,.24);z-index:2999;}
 #settings-backdrop[hidden]{display:none;}
 #game-actions button{font:inherit;padding:6px 12px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;cursor:pointer}#game-actions button:disabled{opacity:.35;cursor:default}.card.hint-source,.card.hint-target,.pile-placeholder.hint-target{outline:3px solid #ffd45a;outline-offset:2px}.card.legal-target,.pile-placeholder.legal-target{outline:2px solid #70e7ae;outline-offset:2px} .deck-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.deck-choice{border:2px solid #9995;border-radius:8px;padding:8px;background:#fff;color:#222;cursor:pointer}.deck-choice[aria-pressed=true]{border-color:#16845c;box-shadow:0 0 0 1px #16845c}.deck-preview{display:flex;justify-content:center;gap:4px;margin-bottom:5px}.deck-preview>*{width:42px;height:61px;object-fit:contain}.card-back.original-back{background-size:100% 100%!important;background-position:center!important;background-repeat:no-repeat!important}.no-motion .card{transition:none!important}
+body{padding:0 6px 6px;min-height:100dvh;overflow-x:hidden}.compact-header{display:flex;align-items:center;gap:8px;max-width:none;width:100%;height:46px;flex-shrink:0;margin:0;box-sizing:border-box;border-bottom:1px solid #ffffff25;text-align:left}.compact-header h1{font:600 16px system-ui;letter-spacing:0;margin:0}.compact-stats{display:flex;gap:12px;align-items:center;margin-left:auto;font-size:12px;white-space:nowrap}.compact-stats [hidden],.menu-best[hidden]{display:none}#game-actions{display:flex;gap:3px;align-items:center}#game-actions button,#main-menu summary{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:6px;background:transparent;color:inherit;font:24px system-ui;cursor:pointer}#game-actions button:hover,#main-menu summary:hover{background:#8883}#main-menu{position:relative;z-index:2500}#main-menu summary{list-style:none}#main-menu summary::-webkit-details-marker{display:none}.menu-panel{position:absolute;top:40px;left:0;width:210px;background:#fff;color:#222;border-radius:10px;padding:6px;box-shadow:0 8px 30px #0005;max-height:calc(100dvh - 60px);overflow:auto}.menu-panel button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;padding:10px 12px;font:14px system-ui;cursor:pointer;border-radius:5px}.menu-panel button:hover{background:#eee}.menu-panel button:disabled{opacity:.4}.menu-panel hr{border:0;border-top:1px solid #ddd}.menu-best{display:block;padding:8px 12px;font-size:12px}#hint-message{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:2400;max-width:90vw;background:#17231eea;color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;pointer-events:none;text-align:center}#hint-message:empty{display:none}#board{margin:5px auto 0;flex-shrink:0}.game-preferences{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}.drawer-handle-area{display:none}@media(max-width:520px){.compact-header{gap:3px}.compact-header h1{display:none}.compact-stats{gap:6px;font-size:11px;margin-left:0;margin-right:auto}#game-actions button,#main-menu summary{width:32px;height:36px}.compact-stats span{white-space:nowrap}} 
 </style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#076324"></head>
 <body>
 
-    <div class="header">
-        <h1>SOLITAIRE</h1>
-        <div class="stats"><button class="settings-button" aria-controls="bottom-drawer" aria-expanded="false" onclick="toggleDrawer()">Settings</button>
-            <button class="refresh-btn" onclick="initGame()" title="New Game">↻</button>
-            <span>TIME: <b id="timer">00:00</b></span>
-            <span>BEST: <b id="best-time">--:--</b></span>
-        </div>
-    </div>
-
-    <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;color:var(--table-text)"><label>Draw <select id="draw-mode" onchange="changeDrawMode(this.value)"><option value="1">1</option><option value="3">3</option></select></label><label><input type="checkbox" id="relaxed-mode" onchange="setRelaxed(this.checked)"> Relaxed</label></div><div id="game-actions" style="display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px auto;color:var(--table-text)"><button id="undo-btn" onclick="undoMove()" disabled>↶ Undo</button><button id="redo-btn" onclick="redoMove()" disabled>↷ Redo</button><button onclick="replayGame()">Replay</button><button onclick="showStats()">Stats</button><button onclick="dailyChallenge()">Daily</button><button onclick="if(confirm('Start a random deal? Solvability is not guaranteed.'))initGame(true)">Random Deal</button><label>Scoring <select id="score-mode" onchange="setScoreMode(this.value)"><option value="standard">Standard</option><option value="vegas">Vegas</option></select></label><span>Score: <b id="score-value">0</b></span><button onclick="showHint()">Hint</button><button id="winnable-btn" onclick="findWinnable()">Winnable</button><button id="solve-btn" onclick="solveHint()">Solver Hint</button><button id="complete-btn" onclick="autoComplete()" disabled>Auto Finish</button><span>Moves: <b id="move-count">0</b></span></div><div id="hint-message" role="status" style="text-align:center;min-height:1.2em;color:var(--table-text);font-size:.85rem"></div><div id="board"></div><dialog id="stats-dialog" style="max-width:90vw;border:0;border-radius:12px;padding:20px"><h2>Player statistics</h2><div id="stats-content"></div><form method="dialog"><button>Close</button></form></dialog>
+    <header class="header compact-header">
+<details id="main-menu"><summary aria-label="Game menu" title="Game menu">☰</summary><div class="menu-panel">
+<button onclick="initGame()">New Game</button><button onclick="replayGame()">Replay</button><button onclick="dailyChallenge()">Daily Challenge</button><button onclick="if(confirm('Start a random deal? Solvability is not guaranteed.'))initGame(true)">Random Deal</button><hr><button id="winnable-btn" onclick="findWinnable()">Winnable</button><button id="solve-btn" onclick="solveHint()">Solver Hint</button><button id="complete-btn" onclick="autoComplete()" disabled>Auto Finish</button><button onclick="showStats()">Statistics</button><button onclick="toggleFullscreen()">Full Screen</button><span class="menu-best">Best: <b id="best-time">--:--</b></span></div></details>
+<h1>Solitaire</h1><div class="compact-stats"><span title="Time">◷ <b id="timer">00:00</b></span><span title="Moves">Moves <b id="move-count">0</b></span><span title="Score">Score <b id="score-value">0</b></span></div>
+<div id="game-actions"><button id="undo-btn" onclick="undoMove()" disabled aria-label="Undo" title="Undo">↶</button><button id="redo-btn" onclick="redoMove()" disabled aria-label="Redo" title="Redo">↷</button><button onclick="showHint()" aria-label="Hint" title="Hint">♧</button><button class="settings-button" aria-label="Settings" title="Settings" aria-controls="bottom-drawer" aria-expanded="false" onclick="toggleDrawer()">⚙</button></div></header>
+<div id="hint-message" role="status"></div><div id="board"></div><dialog id="stats-dialog" style="max-width:90vw;border:0;border-radius:12px;padding:20px"><h2>Player statistics</h2><div id="stats-content"></div><form method="dialog"><button>Close</button></form></dialog>
 
     <!-- Non-Blocking Bottom Drawer Menu -->
     <div id="settings-backdrop" hidden></div><div id="bottom-drawer" class="drawer closed" role="dialog" aria-modal="true" aria-labelledby="settings-title" inert>
@@ -281,7 +278,7 @@ body {background-image:radial-gradient(ellipse at 50% 20%,var(--bg-color),var(--
                     <div class="scroll-row" id="theme-card-pattern"></div>
                 </div>
 
-                <div class="setting-group"><h3>Card faces</h3><select id="face-style"><option value="poker">Classic Poker</option><option value="bridge">Bridge</option><option value="classic">Classic</option><option value="minimal">Minimal</option></select><div id="deck-gallery" class="deck-gallery"></div></div><div class="setting-group"><h3>Original card backs</h3><select id="original-back"><option value="">Custom color and pattern</option><option value="bridge/1B">Bridge 1</option><option value="bridge/2B">Bridge 2</option></select></div><div class="setting-group"><h3>Gameplay preferences</h3><label><input id="left-handed" type="checkbox"> Left-handed layout</label><p><label><input id="sound-enabled" type="checkbox"> Move sounds</label></p><label>Volume <input id="sound-volume" type="range" min="0" max="100" value="35"></label><p><label><input id="reduce-motion" type="checkbox"> Reduce animation</label></p></div><div class="drawer-footer">
+                <div class="setting-group"><h3>Card faces</h3><select id="face-style"><option value="poker">Classic Poker</option><option value="bridge">Bridge</option><option value="classic">Classic</option><option value="minimal">Minimal</option></select><div id="deck-gallery" class="deck-gallery"></div></div><div class="setting-group"><h3>Original card backs</h3><select id="original-back"><option value="">Custom color and pattern</option><option value="bridge/1B">Bridge 1</option><option value="bridge/2B">Bridge 2</option></select></div><div class="setting-group"><h3>Gameplay preferences</h3><div class="game-preferences"><label>Draw <select id="draw-mode" onchange="changeDrawMode(this.value)"><option value="1">1</option><option value="3">3</option></select></label><label>Scoring <select id="score-mode" onchange="setScoreMode(this.value)"><option value="standard">Standard</option><option value="vegas">Vegas</option></select></label><label><input type="checkbox" id="relaxed-mode" onchange="setRelaxed(this.checked)"> Relaxed</label></div><label><input id="left-handed" type="checkbox"> Left-handed layout</label><p><label><input id="sound-enabled" type="checkbox"> Move sounds</label></p><label>Volume <input id="sound-volume" type="range" min="0" max="100" value="35"></label><p><label><input id="reduce-motion" type="checkbox"> Reduce animation</label></p></div><div class="drawer-footer">
                     <p><b>Solitaire</b> • 100% Client-Side • No Ads • Works Offline</p>
                     <p>Designed for pure gameplay. Settings and high score are saved securely to your browser.</p>
                 </div>
@@ -342,51 +339,22 @@ function loadGame(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(!d
         let isDragging = false;
 
         // --- Layout Engine (Perfect Centering & Exact Height) ---
-        function calculateLayout() {
-            const board = document.getElementById('board');
-            let availableW = window.innerWidth * 0.92; 
-            if (availableW > 800) availableW = 800; 
-            
-            let w = availableW / 8.08; 
-            if (w > 85) w = 85; 
-            
-            CARD_W = w;
-            CARD_H = w * 1.45; 
-            GAP = w * 0.18; 
-
-            let boardWidth = (7 * CARD_W) + (6 * GAP);
-            board.style.width = boardWidth + 'px';
-
-            document.documentElement.style.setProperty('--card-w', `${CARD_W}px`);
-            document.documentElement.style.setProperty('--card-h', `${CARD_H}px`);
-
-            POS.stock = { x: 0, y: 0 };
-            POS.waste = { x: CARD_W + GAP, y: 0 };
-            POS.founds = Array.from({length: 4}, (_, i) => ({ x: (i+3)*(CARD_W+GAP), y: 0 }));
-            POS.tabs = Array.from({length: 7}, (_, i) => ({ x: i*(CARD_W+GAP), y: CARD_H + GAP + 10 }));
-            if(localStorage.getItem('ss_left')==='true'){for(const p of [POS.stock,POS.waste,...POS.founds,...POS.tabs])p.x=boardWidth-CARD_W-p.x;}
-
-            // Live Update Placeholder Positions on Screen Resize
-            const updatePh = (id, x, y) => {
-                const el = document.getElementById(id);
-                if (el) { el.style.left = `${x}px`; el.style.top = `${y}px`; }
-            };
-            updatePh('ph-stock', POS.stock.x, POS.stock.y);
-            updatePh('ph-waste', POS.waste.x, POS.waste.y);
-            POS.founds.forEach((p, i) => updatePh(`ph-found-${i}`, p.x, p.y));
-            POS.tabs.forEach((p, i) => updatePh(`ph-tab-${i}`, p.x, p.y));
-
-            // Dynamic Board Height (Eliminates Desktop Scrolling)
-            let maxTabHeight = POS.tabs[0].y;
-            piles.tableau.forEach((pile, i) => {
-                let h = POS.tabs[i].y;
-                pile.forEach(c => { h += c.isFaceUp ? (CARD_H * 0.25) : (CARD_H * 0.16); });
-                if (h > maxTabHeight) maxTabHeight = h;
-            });
-            board.style.height = `${maxTabHeight + CARD_H}px`;
-        }
-
-        window.addEventListener('resize', () => { calculateLayout(); renderAll(); });
+        let OPEN_STEP=0,CLOSED_STEP=0;
+function calculateLayout(){
+ const board=document.getElementById('board'),availableW=Math.max(1,document.documentElement.clientWidth-16),availableH=Math.max(1,window.innerHeight-64);
+ let maxUnits=0;for(const pile of piles.tableau){let units=0;for(const c of pile.slice(0,-1))units+=c.isFaceUp?.27:.12;maxUnits=Math.max(maxUnits,units);}
+ CARD_W=Math.min(availableW/7.42,Math.max(availableW/14,availableH/(1.45*(2+maxUnits)+.12)));
+ CARD_H=CARD_W*1.45;GAP=CARD_W*.07;OPEN_STEP=CARD_H*.27;CLOSED_STEP=CARD_H*.12;
+ const boardWidth=7*CARD_W+6*GAP;
+ board.style.width=boardWidth+'px';document.documentElement.style.setProperty('--card-w',CARD_W+'px');document.documentElement.style.setProperty('--card-h',CARD_H+'px');
+ POS.stock={x:0,y:0};POS.waste={x:CARD_W+GAP,y:0};POS.founds=Array.from({length:4},(_,i)=>({x:(i+3)*(CARD_W+GAP),y:0}));POS.tabs=Array.from({length:7},(_,i)=>({x:i*(CARD_W+GAP),y:CARD_H+GAP+4}));
+ if(localStorage.getItem('ss_left')==='true')for(const p of [POS.stock,POS.waste,...POS.founds,...POS.tabs])p.x=boardWidth-CARD_W-p.x;
+ const updatePh=(id,p)=>{const el=document.getElementById(id);if(el){el.style.left=p.x+'px';el.style.top=p.y+'px';}};updatePh('ph-stock',POS.stock);updatePh('ph-waste',POS.waste);POS.founds.forEach((p,i)=>updatePh('ph-found-'+i,p));POS.tabs.forEach((p,i)=>updatePh('ph-tab-'+i,p));
+ board.style.height=(POS.tabs[0].y+CARD_H+maxUnits*CARD_H)+'px';
+}
+function toggleFullscreen(){if(document.fullscreenElement)document.exitFullscreen?.();else document.documentElement.requestFullscreen?.().catch(()=>{});}
+document.getElementById('main-menu').addEventListener('click',e=>{if(e.target.closest('button'))document.getElementById('main-menu').open=false;});document.addEventListener('pointerdown',e=>{const m=document.getElementById('main-menu');if(!m.contains(e.target))m.open=false;});document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('main-menu').open=false;});
+window.addEventListener('resize', () => { calculateLayout(); renderAll(); });
 
         // --- Initialization ---
         
@@ -465,7 +433,7 @@ function initGame(random=false){const rows=globalThis.VerifiedDeals?.[drawMode];
                 let yOffset = POS.tabs[tIdx].y;
                 pile.forEach((card, idx) => {
                     updateCard(card, POS.tabs[tIdx].x, yOffset, zBase + idx, card.isFaceUp);
-                    yOffset += card.isFaceUp ? (CARD_H * 0.25) : (CARD_H * 0.16);
+                    yOffset += card.isFaceUp ? OPEN_STEP : CLOSED_STEP;
                 });
             });
         }
